@@ -41,9 +41,18 @@ Kiểm thử (chỉ chạy trên database trống dành cho thử nghiệm): `np
 
 ## Đưa lên chạy thật (Neon + Cloudflare Workers)
 
-1. Tạo project Neon, vùng Singapore. Chạy `npm run db:migrate` và `npm run db:admin` với `DIRECT_URL` (bản direct).
-2. Dùng Cloudflare Workers gói Paid (gói Free dễ vượt giới hạn CPU, lỗi 1102).
-3. `npx wrangler secret put DATABASE_URL` (bản pooled) và `npx wrangler secret put SESSION_SECRET` (chuỗi ngẫu nhiên ≥ 32 ký tự).
-4. `npm run cf:deploy`.
+Database: project Neon `topgia-wms` (Singapore). Web: Worker `topgia-wms`. Dùng Cloudflare Workers gói Paid (gói Free dễ vượt giới hạn CPU, lỗi 1102).
+
+1. Repo → Settings → Secrets and variables → Actions → New repository secret, tạo 4 secret:
+
+| Tên | Lấy ở đâu |
+|---|---|
+| `DATABASE_URL` | Neon → project `topgia-wms` → Connect → chép chuỗi kết nối |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → Create Token → mẫu "Edit Cloudflare Workers" |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare → Workers & Pages → Account ID |
+| `ADMIN_PASSWORD` | Tự đặt, ≥ 8 ký tự. Bắt đổi ở lần đăng nhập đầu |
+
+2. Actions → "Triển khai" → Run workflow (nhánh `main`). Địa chỉ web hiện ở phần tóm tắt của lần chạy.
+3. Đăng nhập bằng mã `QT01`, đổi mật khẩu, rồi xóa secret `ADMIN_PASSWORD`.
 
 Không commit `.env`, `.dev.vars`, chuỗi kết nối hay mật khẩu.

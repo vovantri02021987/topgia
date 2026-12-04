@@ -1,0 +1,77 @@
+name: Triển khai
+# Chạy thủ công: GitHub → Actions → "Triển khai" → Run workflow (nhánh main).
+# Secret cần có (Settings → Secrets and variables → Actions):
+#   DATABASE_URL           chuỗi kết nối Neon của project topgia-wms
+#   CLOUDFLARE_API_TOKEN   token theo mẫu "Edit Cloudflare Workers"
+#   CLOUDFLARE_ACCOUNT_ID  Account ID Cloudflare
+#   ADMIN_PASSWORD         mật khẩu tạm của tài khoản quản trị đầu tiên (>= 8 ký tự), xóa được sau lần chạy đầu
+on:
+  workflow_dispatch:
+    inputs:
+      admin_code:
+        description: "Mã đăng nhập của tài khoản quản trị đầu tiên"
+        default: QT01
+permissions: { contents: read }
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Kiểm tra secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for v in DATABASE_URL CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            test -n "${!v}" || { echo "::error::Thiếu secret $v"; exit 1; }
+          done
+          case "$DATABASE_URL" in postgres*neon.tech*) ;; *) echo "::error::DATABASE_URL phải là chuỗi kết nối Neon, bắt đầu bằng postgresql://"; exit 1;; esac
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Dựng database
+        env: { DATABASE_URL: "${{ secrets.DATABASE_URL }}" }
+        run: npm run db:migrate
+      - name: Tạo tài khoản quản trị (bỏ qua nếu không có ADMIN_PASSWORD hoặc tài khoản đã có)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_CODE: ${{ inputs.admin_code }}
+        run: |
+          if [ -z "$ADMIN_PASSWORD" ]; then echo "Không có ADMIN_PASSWORD, bỏ qua"; else npm run db:admin; fi
+      - name: Đối soát database
+        env: { DATABASE_URL: "${{ secrets.DATABASE_URL }}" }
+        run: npm run db:verify
+      - name: Đưa lên Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          npm run cf:deploy 2>&1 | tee /tmp/deploy.log
+      - name: Cài bí mật cho web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          existing=$(npx wrangler secret list --format json)
+          export NEED_SESSION=1
+          if grep -q '"SESSION_SECRET"' <<<"$existing"; then NEED_SESSION=0; fi
+          node -e 'const s={DATABASE_URL:process.env.DATABASE_URL};if(process.env.NEED_SESSION==="1")s.SESSION_SECRET=require("crypto").randomBytes(48).toString("base64url");process.stdout.write(JSON.stringify(s))' | npx wrangler secret bulk
+      - name: Kiểm tra web đã lên và nối được database
+        run: |
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          test -n "$url" || { echo "::error::Không thấy địa chỉ web trong nhật ký triển khai"; exit 1; }
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /tmp/r.json -w '%{http_code}' -H "Origin: $url" -H 'Content-Type: application/json' -d '{"emp":"khong-ton-tai","password":"x"}' "$url/api/auth/login" || true)
+            [ "$code" = "401" ] && break; sleep 10
+          done
+          [ "$code" = "401" ] || { echo "::error::Web trả mã $code (mong đợi 401)"; exit 1; }
+          echo "Web đang chạy: $url" | tee -a "$GITHUB_STEP_SUMMARY"
