@@ -1,0 +1,38 @@
+{
+  "name": "topgia-wms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:admin": "tsx scripts/db-admin.ts",
+    "db:test": "tsx scripts/db-test.ts",
+    "db:verify": "tsx scripts/db-verify.ts",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "@opennextjs/cloudflare": "^1.20.18",
+    "bwip-js": "^4.11.4",
+    "html5-qrcode": "^2.3.8",
+    "next": "16.4.6",
+    "pg": "^8.23.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "wrangler": "^4.166.0"
+  }
+}
