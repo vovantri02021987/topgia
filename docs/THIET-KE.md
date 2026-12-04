@@ -1,0 +1,101 @@
+# Topgia WMS – Thiết kế webapp kho thành phẩm TMĐT Củ Chi (04/12/2026)
+
+Trạng thái: ĐÃ CHỐT (cập nhật 04/12/2026 16:37). Đang làm giai đoạn 1 trong repo github.com/vovantri02021987/topgia.
+
+## 0. Quyết định của anh Trí (04/12/2026) – thay thế mọi chỗ khác ý bên dưới
+- PL và PW xếp 1 tầng pallet. Số trong ô trắng là vị trí sâu.
+- Mỗi ô PL chứa tối đa 1 SKU; ô PL quy định sẵn mã hàng. Số SKU cập nhật sau khi bổ sung layout kho 1000, kho 4000.
+- Đơn lấy từ phần mềm quản lý đơn JST. Nhân viên data kho tổng hợp số lượng của tất cả đơn thành PHIẾU XUẤT TỔNG; nhân viên nhặt hàng lấy tại PL, chuyển sang team đóng gói, dán đơn. App KHÔNG xử lý từng đơn, không tạo wave theo đơn.
+- Team châm hàng dựa vào phiếu xuất tổng có vị trí lấy hàng PW để điều chuyển PW sang PL.
+- Không có dãy PL-H-03. Kho 8000 có 1 băng chuyền; 3 băng chuyền còn lại ở kho 6000 (sơ đồ cập nhật sau).
+- Khu biệt trữ là khu hàng hoàn.
+- Hệ thống phải nhiều kho: 8000 (làm trước), 6000, 4000, 1000.
+- Kỹ thuật (đội làm quyết): bỏ Prisma, gọi thẳng hàm Postgres qua driver Neon HTTP để giảm CPU Workers (bài học lỗi 1102).
+Nguồn: "Layout kho 8000.xlsx"; toàn bộ tài liệu FG-WMS Vipep (Bước 1–8, rà soát e-commerce, đánh giá 100 điểm, lỗi 1102, tự động hóa); quy trình kho Topgia.
+
+## 1. Mục tiêu và ngoài phạm vi
+- Quản lý tồn theo vị trí cho kho 80 x 100 m (8.000 m2) và xử lý đơn sàn TikTok, Shopee, Lazada... gồm cả Mega Sale (trên 80.000 đơn/ngày hoặc theo lịch Trưởng phòng công bố).
+- Ngoài phạm vi giai đoạn đầu: điều phối xe (TMS Lite của Vipep, vì ĐVVC đến lấy hàng), kế toán, kho MN 3 (xuất sỉ).
+
+## 2. Cách làm đã cân nhắc
+| Phương án | Được | Mất | Chọn |
+|---|---|---|---|
+| A. Sao chép FG-WMS rồi sửa | Nhanh nhất lúc đầu | Mang theo lõi soạn từng đơn/từng pallet, không đạt đơn sàn số lượng lớn | |
+| B. Repo mới, tái dùng lõi FG-WMS (sổ cái, QA, FEFO, RBAC, tem, kiểm kê), viết mới mô hình lane và đơn/wave | Giữ phần đã kiểm chứng, tách dữ liệu hai công ty | Phải viết lại outbound | Đề xuất |
+| C. Mua WMS/OMS có sẵn | Có kết nối sàn sẵn | Chi phí, phụ thuộc nhà cung cấp, chưa khảo sát giá | |
+
+## 3. Layout số hóa (đếm từ file)
+| Khu | Dãy | Ô (lane) x sâu | Vị trí sàn |
+|---|---|---|---|
+| PL lấy hàng | E-01, E-03, E-05 | 16 x 3 mỗi dãy | 144 |
+| PL | E-02, E-04, E-06 | 15 x 3 mỗi dãy | 135 |
+| PL | F-01, F-02 | 15 x 3 mỗi dãy | 90 |
+| PL | G-01, G-02 | 15 x 4 mỗi dãy | 120 |
+| PL | H-01, 02, 04, 05, 06 | 6 x 2 mỗi dãy | 60 |
+| PW lưu trữ | F-01 | 35 x 8 | 280 |
+| PW | G-01 | 26 x 14 | 364 |
+| PW | E-01 | 14 x 14 | 196 |
+| PW | E-02 đến E-05 | 14 x 7 mỗi dãy | 392 |
+| PW | D-01 | 7 x 14 | 98 |
+| PW | D-02, D-03 | 7 x 15 mỗi dãy | 210 |
+
+Tổng: PL 549 vị trí / 183 mặt lấy; PW 1.540 vị trí / 152 lane; toàn kho 2.089 vị trí / 335 lane (khớp 335 ô số tô xanh trong file). 44 vị trí sát hoặc vướng 2 dãy cột. PW hiệu dụng giả định 70% = 1.078 pallet (mỗi tầng).
+Khu khác: hàng hoàn (góc trên trái), đóng hàng - bàn giao (phía trên), băng chuyền 1, khu sản xuất (phía dưới), 1 cửa nhận hoàn, 2 cửa xuất, 3 cửa ra vào.
+
+## 4. Quy ước mã và quy tắc vị trí
+- Mã BIN: `KHU-BLOCK-DÃY-Ô-SÂU`, ví dụ `PL-E-01-05-02`. Mã lane: `PL-E-01-05`. Nếu xếp nhiều tầng thêm `-T1`, `-T2`.
+- Ô số 01 và vị trí sâu 01 theo đúng hướng đánh số trên layout (vị trí sâu 01 là mặt giáp lối đi).
+- PL: 1 lane = 1 SKU cố định (slotting theo ABC, đổi được theo đợt sale).
+- PW: 1 lane = 1 SKU + 1 lô. Lane sâu là LIFO bên trong, FEFO áp giữa các lane. Cất từ sâu nhất ra ngoài, lấy từ ngoài vào.
+- Quét QR dán đầu lane; chỉ quét tới vị trí sâu khi kiểm kê.
+
+## 5. Phân hệ
+| Phân hệ | Từ Vipep | Thay đổi cho Topgia |
+|---|---|---|
+| Danh mục SKU, ĐVT, lô, HSD | Bước 1 | Quy đổi cái/thùng/pallet; BOM combo |
+| Sơ đồ kho số, tem BIN | Sơ đồ kho C, Bước 7 | 2.089 vị trí, khái niệm lane |
+| Nhập thành phẩm nhà máy + QA | Bước 2 | Giữ cổng QA; nhận thành pallet LPN |
+| Nhập OEM nhập khẩu | Mới | ASN từ invoice/packing list, đếm kiện, QC lấy mẫu ngẫu nhiên theo tỷ lệ cấu hình, biên bản không đạt. QC chỉ 2 người: app chọn mẫu và xếp hàng đợi theo rủi ro |
+| Cất hàng, chuyển vị trí | Bước 3 | Gợi ý lane PW theo SKU+lô |
+| Châm hàng PW sang PL | Mới | Tự tạo việc khi PL dưới Min hoặc nhu cầu wave vượt tồn PL; làm trước Mega Sale |
+| Phiếu xuất tổng | Bước 4 viết lại | Data kho nhập file tổng hợp từ JST; app gộp theo SKU, chỉ ô PL cần lấy, giữ chỗ tồn; thiếu PL thì sinh việc châm từ PW theo FEFO |
+| Đóng gói | Mới | (a) nguyên thùng: dán tem, xe nâng bàn giao; (b) đơn 1 SKU: bàn đóng gói; (c) combo từ 2 SKU: 3 dây chuyền độc lập, kiểm số lượng theo BOM |
+| Bàn giao ĐVVC | Đồng kiểm Bước 4 | Quét mã vận đơn tại cửa, đếm theo manifest từng ĐVVC, chặn quét trùng/thiếu |
+| Hàng hoàn | Phiếu RTN Vipep | Quét mã vận đơn, QC, nhập lại hoặc biệt trữ, biên bản có ảnh/chữ ký |
+| Kiểm kê mù, truy xuất, NXT | Bước 5 | Cuốn chiếu PL hằng ngày |
+| Phân quyền, nhật ký | Bước 6, 8 | Vai trò theo sơ đồ tổ chức kho |
+| Dashboard | Tổng quan | KPI xanh/vàng/đỏ chỉnh được, chế độ Thường/Mega Sale |
+
+Luồng phiếu xuất tổng: Nháp > Đã giữ chỗ > Đang châm / đang nhặt > Đã chuyển đóng gói > Đóng. Trạng thái từng đơn nằm ở JST.
+
+## 6. Vai trò
+Trưởng phòng/Admin; Thủ kho; Trưởng ca combo; Trưởng nhóm (xe nâng, châm hàng, nhặt và đóng đơn 1, hàng hoàn, OMMA, nhập và xuất sỉ); Data team; QC; NV in đơn/tem; NV đóng gói; NV nhặt hàng; Lái xe nâng; NV châm hàng; ĐVVC (chỉ màn bàn giao, tùy chọn). Ma trận quyền sửa được trên giao diện, 3 lớp kiểm tra như FG-WMS.
+
+## 7. Quy tắc bắt buộc kế thừa
+Sổ cái tồn bất biến; không tồn âm; cổng QA; giữ chỗ nguyên tử; FEFO; kiểm kê mù; người duyệt khác người thực hiện; chênh lệch kiểm kê phải được cấp quản lý duyệt.
+
+## 8. Bài học Vipep đưa vào thiết kế từ đầu
+- Cloudflare Workers Paid (5 USD/tháng theo tài liệu 24/11), tránh lỗi 1102.
+- Số chứng từ dùng sequence (lỗi cũ: đơn thứ 10.000/ngày bị trùng).
+- Phân trang, chỉ mục mọi danh sách; phân vùng sổ giao dịch, nhật ký theo tháng.
+- Gửi đúng mã đã quét; timeout 15 giây; request_dedup chống bấm đúp.
+- Giờ Việt Nam; thông báo lỗi nghiệp vụ không lộ chuỗi Prisma; kiểm tương phản giao diện tối.
+- Toàn bộ hàm DB nằm trong git, db:verify chạy trong CI.
+
+## 9. Kỹ thuật
+Next.js 16 + TypeScript, Cloudflare Workers (OpenNext) + Queues (nhập đơn, tạo wave) + Cron (cảnh báo email); Neon PostgreSQL Singapore, project riêng cho Topgia; repo riêng; PWA cho PDA.
+Bảng mới: locations, lanes, sku_uom, combo_bom, sales_orders, order_parcels, waves, pick_tasks, replen_tasks, pack_stations, handover_manifests, returns, oem_receipts, qc_samples.
+Tải mục tiêu: 80.000 đơn / 20 giờ (giả định) = 4.000 đơn/giờ = 1,1 đơn/giây; thử tải ở 3 lần mức này. Sổ tồn ghi theo lần lấy pallet/wave, trạng thái ghi theo kiện.
+
+## 10. Lộ trình (mỗi giai đoạn nghiệm thu rồi mới sang giai đoạn sau)
+| GĐ | Nội dung | Điều kiện đạt |
+|---|---|---|
+| 1 | Khung, đăng nhập, SKU, 2.089 vị trí, tem lane, kiểm đếm tồn đầu kỳ | Tồn app = tồn đếm; db:verify 0 lỗi |
+| 2 | Nhập nhà máy, nhập OEM + QC, cất hàng | Pallet chưa QC đạt không cấp phát được |
+| 3 | Nhập file JST, phiếu xuất tổng (vị trí PL), phiếu châm PW sang PL | Chạy thử 1 ca với đơn thật |
+| 4 | Đóng gói 3 luồng, bàn giao quét vận đơn | Manifest khớp 100% số quét |
+| 5 | Hàng hoàn, kiểm kê, báo cáo, dashboard | Đối soát NXT khớp |
+| 6 | API sàn/OMS, thử tải Mega Sale | Đạt 3 lần tải mục tiêu |
+
+## 11. Còn chờ
+Danh mục SKU và gán mã hàng cho ô PL; quy cách quy đổi; layout kho 1000, 4000, 6000; mẫu file xuất từ JST; đo 44 vị trí sát cột; cách ĐVVC quét bàn giao (PDA riêng hay dùng app).
