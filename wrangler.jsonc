@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "topgia-wms",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "topgia-wms" }],
+  "placement": { "region": "aws:ap-southeast-1" }
+  // Bí mật (không ghi ở đây): DATABASE_URL, SESSION_SECRET -> wrangler secret put
+}

@@ -17,6 +17,8 @@ try {
   const admin = await user("T-ADMIN", "ADMIN"), keeper = await user("T-KEEP", "KEEPER"), staff = await user("T-STAFF", "STAFF");
   const j = JSON.stringify;
   await call("fn_sku_import", [admin, j([{ code: "t-a", name: "Khăn A", units_per_case: 24 }, { code: "T-B", name: "Khăn B" }])]);
+  await call("fn_sku_import", [admin, j([{ code: "T-A", name: "Khăn A mới" }])]);
+  assert.equal((await q("select units_per_case u from skus where code='T-A'"))[0].u, 24, "nạp lại không có cột quy cách thì giữ quy cách cũ"); n++;
   await fails("fn_sku_import", [staff, j([{ code: "T-C", name: "C" }])], /không có quyền/);
   await call("fn_assign_slots", [admin, "8000", j([{ lane: "pl-e-01-05", sku: "t-a" }])]);
   await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PW-G-01-01", sku: "T-A" }])], /Chỉ gán/);
@@ -55,6 +57,9 @@ try {
   const e = await call("fn_count_submit", submit(staff, "PL-E-01-05", []));
   await call("fn_count_decide", [keeper, e.id, true, null]);
   assert.equal((await call("fn_stock_list", [keeper, "8000", "", 1, 100])).qty, 0); n++;
+  const rj = await call("fn_count_submit", submit(staff, "PL-E-01-05", []));
+  await call("fn_count_decide", [keeper, rj.id, false, "đếm lại"]);
+  assert.equal((await call("fn_map", [staff, "8000"])).find((l: { code: string }) => l.code === "PL-E-01-05").count, "APPROVED", "từ chối phiếu đếm lại không xóa trạng thái đã chốt"); n++;
   assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
   assert.equal((await call("fn_map", [staff, "8000"])).find((l: { code: string }) => l.code === "PL-E-01-05").bins[0].q, null); n++;
   await fails("fn_stock_list", [staff, "8000", "", 1, 10], /không có quyền/);

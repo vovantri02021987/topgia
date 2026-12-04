@@ -1,0 +1,57 @@
+"use client";
+import { useState } from "react";
+import { fmt, rpc } from "@/components/api";
+import { Scanner } from "@/components/Scanner";
+import { Err } from "@/components/ui";
+type Info = { code: string; zone: string; depth: number; sku: string | null; skuName: string | null; pending: boolean };
+type Line = { depth: number; sku: string; lot: string; mfg: string; exp: string; cases: string; loose: string };
+const empty = (sku: string): Line => ({ depth: 1, sku, lot: "", mfg: "", exp: "", cases: "", loose: "" });
+const newId = () => crypto.randomUUID();
+export default function Count() {
+  const [info, setInfo] = useState<Info>(), [lines, setLines] = useState<Line[]>([]), [f, setF] = useState<Line>(empty("")), [reqId, setReqId] = useState("");
+  const [err, setErr] = useState(""), [done, setDone] = useState(""), [busy, setBusy] = useState(false);
+  async function open(code: string) {
+    setErr(""); setDone("");
+    try { const i = await rpc<Info>("lane.info", { lane: code }); setInfo(i); setLines([]); setF(empty(i.sku ?? "")); setReqId(newId()); }
+    catch (e) { setErr((e as Error).message); }
+  }
+  const touch = () => setReqId(newId()); // nội dung phiếu đổi thì dùng mã yêu cầu mới; bấm gửi lại giữ mã cũ
+  function add() {
+    setErr("");
+    const sku = f.sku.trim().toUpperCase(), lot = f.lot.trim().toUpperCase();
+    if (!sku || !lot || !f.exp) return setErr("Nhập đủ mã hàng, số lô và hạn sử dụng");
+    if (![f.cases, f.loose].every((v) => v === "" || /^\d+$/.test(v)) || !(+f.cases || +f.loose)) return setErr("Nhập số thùng hoặc số lẻ (số nguyên, lớn hơn 0)");
+    if (info!.zone === "PL" && lines.some((l) => l.sku !== sku)) return setErr("Mỗi ô PL chỉ chứa tối đa 1 mã hàng");
+    if (lines.some((l) => l.depth === f.depth && l.sku === sku && l.lot === lot)) return setErr("Đã có dòng này, xóa dòng cũ nếu cần sửa");
+    setLines([...lines, { ...f, sku, lot }]); touch();
+    setF({ ...f, depth: Math.min(info!.depth, f.depth + 1), cases: "", loose: "" });
+  }
+  async function send() {
+    if (f.cases || f.loose) return setErr("Còn số lượng chưa bấm Thêm dòng");
+    if (!lines.length && !confirm(`Xác nhận ô ${info!.code} KHÔNG có hàng?`)) return;
+    setBusy(true); setErr("");
+    try {
+      const r = await rpc("count.submit", { lane: info!.code, requestId: reqId, lines: lines.map((l) => ({ depth: l.depth, sku: l.sku, lot: l.lot, mfg: l.mfg || null, exp: l.exp, cases: +l.cases || 0, loose: +l.loose || 0 })) });
+      setDone(`Đã gửi ${r.docNo} cho ô ${info!.code}. Chờ thủ kho duyệt.`); setInfo(undefined);
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }
+  const set = (k: keyof Line) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<Scanner label="Quét tem ô cần đếm" onScan={open} /><Err e={err} /></>);
+  return (<>
+    <div className="card"><div className="n">{info.code}</div><div className="m">{info.depth} vị trí sâu (01 sát lối đi){info.sku ? ` · Ô dành cho ${info.sku} – ${info.skuName}` : ""}</div></div>
+    {info.pending ? <p className="msg bad">Ô này đang có phiếu chờ duyệt, chưa đếm lại được.</p> : <>
+      <div className="card">
+        <label className="lb" htmlFor="depth">Vị trí sâu</label><select id="depth" value={f.depth} onChange={(e) => setF({ ...f, depth: +e.target.value })}>{Array.from({ length: info.depth }, (_, i) => <option key={i} value={i + 1}>{String(i + 1).padStart(2, "0")}</option>)}</select>
+        <label className="lb" htmlFor="sku">Mã hàng</label><input id="sku" value={f.sku} onChange={set("sku")} readOnly={info.zone === "PL" && !!info.sku} autoCapitalize="characters" />
+        <label className="lb" htmlFor="lot">Số lô</label><input id="lot" value={f.lot} onChange={set("lot")} autoCapitalize="characters" />
+        <div className="two"><div><label className="lb" htmlFor="mfg">NSX (nếu có)</label><input id="mfg" type="date" value={f.mfg} onChange={set("mfg")} /></div><div><label className="lb" htmlFor="exp">Hạn sử dụng</label><input id="exp" type="date" value={f.exp} onChange={set("exp")} /></div></div>
+        <div className="two"><div><label className="lb" htmlFor="cases">Số thùng</label><input id="cases" inputMode="numeric" value={f.cases} onChange={set("cases")} /></div><div><label className="lb" htmlFor="loose">Số lẻ</label><input id="loose" inputMode="numeric" value={f.loose} onChange={set("loose")} /></div></div>
+        <button className="btn alt wide" style={{ marginTop: 10 }} onClick={add}>+ Thêm dòng</button></div>
+      <Err e={err} />
+      {lines.map((l, i) => <div className="card row" key={i} style={{ justifyContent: "space-between" }}><span><b>Sâu {String(l.depth).padStart(2, "0")}</b> · {l.sku}<br /><span className="m">Lô {l.lot} · {fmt(+l.cases || 0)} thùng + {fmt(+l.loose || 0)} lẻ</span></span><button className="btn red" onClick={() => { setLines(lines.filter((_, j) => j !== i)); touch(); }}>Xóa</button></div>)}
+      <button className="btn wide" disabled={busy} onClick={send}>{busy ? "Đang gửi…" : lines.length ? `Gửi phiếu (${lines.length} dòng)` : "Báo ô trống"}</button></>}
+    {info.pending && <Err e={err} />}
+    <button className="btn alt wide" onClick={() => { if (!lines.length || confirm("Bỏ các dòng chưa gửi?")) { setInfo(undefined); setErr(""); } }}>Quét ô khác</button>
+  </>);
+}

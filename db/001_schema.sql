@@ -36,6 +36,7 @@ create table lane_counts(
   foreign key (wh, lane_code) references lanes(wh, code), check (decided_by is null or decided_by <> counted_by));
 create unique index one_pending_count_per_lane on lane_counts(wh, lane_code) where status = 'SUBMITTED';
 create index on lane_counts(wh, status, counted_at desc);
+create index lane_counts_lane on lane_counts(wh, lane_code, status);
 create table lane_count_lines(
   id bigserial primary key, count_id bigint not null references lane_counts(id), depth_no int not null,
   sku_code text not null references skus(code), lot_code text not null, mfg_date date, exp_date date not null, qty int not null check (qty > 0),

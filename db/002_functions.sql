@@ -65,8 +65,9 @@ begin
   for r in select * from jsonb_to_recordset(p_rows) as x(code text, name text, uom text, units_per_case int, cases_per_pallet int, shelf_life_days int) loop
     insert into skus(code, name, uom, units_per_case, cases_per_pallet, shelf_life_days)
     values (upper(trim(r.code)), trim(r.name), coalesce(nullif(trim(r.uom), ''), 'Cái'), coalesce(r.units_per_case, 1), r.cases_per_pallet, r.shelf_life_days)
-    on conflict (code) do update set name = excluded.name, uom = excluded.uom, units_per_case = excluded.units_per_case,
-      cases_per_pallet = excluded.cases_per_pallet, shelf_life_days = excluded.shelf_life_days;
+    on conflict (code) do update set name = excluded.name, uom = coalesce(nullif(trim(r.uom), ''), skus.uom),
+      units_per_case = coalesce(r.units_per_case, skus.units_per_case), cases_per_pallet = coalesce(r.cases_per_pallet, skus.cases_per_pallet),
+      shelf_life_days = coalesce(r.shelf_life_days, skus.shelf_life_days);
     n := n + 1;
   end loop;
   perform fn_audit(p_actor, 'SKU_IMPORT', null, jsonb_build_object('count', n));
@@ -107,7 +108,7 @@ begin
   perform fn_require(p_actor, 'map.view');
   see := exists (select 1 from users u join role_permissions p on p.role = u.role where u.id = p_actor and p.perm = 'stock.view');
   return (select coalesce(json_agg(json_build_object('code', l.code, 'zone', l.zone, 'rack', l.rack, 'depth', l.depth, 'sku', l.sku_code,
-      'count', (select status from lane_counts c where c.wh = l.wh and c.lane_code = l.code order by id desc limit 1),
+      'count', (select status from lane_counts c where c.wh = l.wh and c.lane_code = l.code and status <> 'REJECTED' order by (status = 'SUBMITTED') desc limit 1),
       'bins', (select json_agg(json_build_object('n', b.depth_no, 'x', b.gx, 'y', b.gy, 'p', b.near_pillar,
                  'q', case when see then (select coalesce(sum(qty), 0) from stock s where s.wh = b.wh and s.bin_code = b.code) end) order by b.depth_no)
                from bins b where b.wh = l.wh and b.lane_code = l.code)) order by l.code), '[]')
