@@ -1,0 +1,71 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { dmy, fmt, rpc, useRpc } from "@/components/api";
+import { MapView } from "@/components/MapView";
+import { loadLane, two, ZONE, type LaneItems } from "@/components/ops/common";
+import { Count } from "@/components/ops/Count";
+import { HostProvider, type Host } from "@/components/ops/host";
+import { LaneInfo } from "@/components/ops/LaneInfo";
+import { Move } from "@/components/ops/Move";
+import { Receive } from "@/components/ops/Receive";
+import { Err } from "@/components/ui";
+import { useWh } from "@/components/Wh";
+import { MapLegend, type Lane } from "@/components/WhMap";
+import { WAREHOUSES } from "@/lib/const";
+import type { Op } from "@/lib/ops";
+type Tab = "view" | Op;
+/** Sơ đồ kho kèm khung thao tác: bấm một vị trí rồi cất, chuyển, đếm, sửa ngay tại chỗ. */
+export function MapWorkspace({ office }: { office?: boolean }) {
+  const { wh } = useWh(), cfg = WAREHOUSES[wh];
+  const { data, error, reload } = useRpc<Lane[]>("map", { wh });
+  const [sel, setSel] = useState(""), [bin, setBin] = useState(""), [info, setInfo] = useState<LaneItems | null>(null), [sku, setSku] = useState(""), [msg, setMsg] = useState(""), [bad, setBad] = useState("");
+  const [tab, setTab] = useState<{ op: Tab; n: number; start: string; edit: boolean }>({ op: "view", n: 0, start: "", edit: false });
+  const [marks, setMarks] = useState<{ from?: string; to?: string }>({});
+  const panel = useRef<HTMLElement>(null), pickRef = useRef<Host["pick"]["current"]>(null), dirty = useRef(false), last = useRef(""), changed = useRef(() => {});
+  async function load(code: string) {
+    try { const x = await loadLane(wh, code); if (last.current === code) { setInfo(x); setSku(x.sku ?? ""); } } catch (e) { setBad((e as Error).message); }
+  }
+  changed.current = () => { reload(); if (last.current) load(last.current); };
+  const mark = useCallback((from?: string, to?: string) => setMarks({ from, to }), []);
+  const host = useMemo<Host>(() => ({ pick: pickRef, dirty, mark, changed: () => changed.current() }), [mark]);
+  function pick(code: string, depth?: number) {
+    if (!data?.some((x) => x.code === code)) return;
+    const at = depth ? `${code}-${two(depth)}` : code;
+    if (code !== sel) setInfo(null);
+    last.current = code; setSel(code); setBin(at); setMsg(""); setBad(""); load(code);
+    pickRef.current?.(`${wh}:${at}`);
+    if (window.matchMedia("(max-width:950px)").matches) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function go(op: Tab) {
+    if (dirty.current && !confirm("Bỏ các dòng đếm chưa gửi?")) return;
+    dirty.current = false; setMsg(""); setBad("");
+    setTab({ op, n: tab.n + 1, start: `${wh}:${bin}`, edit: op === "count" && !!info?.can.qty });
+    if (op === "view" && sel) load(sel);
+  }
+  const lane = data?.find((l) => l.code === sel), here = info && info.code === sel ? info : null, view = tab.op === "view";
+  const tabs: [Tab, string][] = !here ? [] : ([["view", "Xem", true], ["receive", "Cất hàng", here.can.receive && here.zone !== "QT" && !here.locked], ["move", "Chuyển hàng", here.can.move],
+    ["count", here.can.qty ? "Sửa tồn" : "Đếm ô", here.can.count], ["lane", "Sửa ô", here.can.assign || here.can.lock || here.can.edit]] as const).filter((t) => t[2] || t[0] === tab.op).map((t) => [t[0], t[1]]);
+  const legend = (<><div className="row">{[["var(--pl)", "PL chưa đếm"], ["var(--pw)", "PW chưa đếm"], ["var(--wait)", "Chờ duyệt"], ["var(--full)", "Có hàng"], ["var(--card)", "Đã đếm, trống"], ["var(--locked)", "Đang khóa"]].map(([c, t]) => <span key={t} className="m"><i className="dot" style={{ background: c }} />{t}</span>)}
+    <span className="m"><i className="dot pin" />Sát cột</span></div><MapLegend wh={wh} /></>);
+  return (<HostProvider value={host}>
+    <h1>Sơ đồ {cfg.name}</h1><Err e={error} />
+    {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
+    <div className="maprow"><MapView wh={wh} lanes={data ?? []} selected={view ? sel : marks.from} to={view ? undefined : marks.to} cell={bin} onPick={pick} />
+      <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
+        {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí sâu · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn sâu ${bin.slice(-2)}` : ""}</p>
+          {lane.locked && <p className="msg bad">Ô đang khóa: {lane.locked}</p>}</>}
+        <div className="chips ops" role="group" aria-label="Thao tác tại ô">{tabs.map(([op, t]) => <button type="button" key={op} className={"chip" + (tab.op === op ? " on" : "")} aria-pressed={tab.op === op} onClick={() => go(op)}>{t}</button>)}
+          {office && here?.can.qty && <Link className="chip" prefetch={false} href={`/office/moves?q=${lane.code}`}>Thẻ kho</Link>}</div>
+        {view && <>
+          {lane.zone === "PL" && here?.can.assign && <form onSubmit={async (e) => { e.preventDefault(); setBad(""); setMsg("");
+            try { await rpc("slot.assign", { wh, rows: [{ lane: lane.code, sku: sku.trim() || null }] }); setMsg("Đã lưu mã gán cho ô"); changed.current(); } catch (x) { setBad((x as Error).message); } }}>
+            <label className="lb">Mã hàng cố định</label><div className="row nw"><input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Để trống = bỏ gán" /><button className="btn">Lưu</button></div></form>}
+          {msg && <p className="msg">{msg}</p>}
+          {here && (here.items.length ? <table><thead><tr><th>Vị trí</th><th>Mã / lô / HSD</th>{here.can.qty && <th className="num">SL</th>}</tr></thead><tbody>{here.items.map((s) => <tr key={s.bin + s.sku + s.lot}><td>{s.bin.slice(-2)}</td><td><b>{s.sku}</b><br /><span className="m">{s.name}<br />Lô {s.lot} · {dmy(s.exp)}</span></td>{here.can.qty && <td className="num">{fmt(s.qty!)} {s.uom}</td>}</tr>)}</tbody></table> : <p className="m">Chưa có tồn.</p>)}
+        </>}
+        <Err e={bad} />
+        {!view && <div className="pda inmap" key={tab.n}>{tab.op === "count" ? <Count initial={tab.start} edit={tab.edit} /> : tab.op === "move" ? <Move initial={tab.start} /> : tab.op === "receive" ? <Receive initial={tab.start} /> : <LaneInfo initial={tab.start} />}</div>}
+      </>}</aside></div>
+  </HostProvider>);
+}

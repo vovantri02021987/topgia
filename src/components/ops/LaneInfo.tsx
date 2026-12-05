@@ -6,6 +6,8 @@ import { rpc } from "@/components/api";
 import { Scanner } from "@/components/Scanner";
 import { Err } from "@/components/ui";
 import { useWh } from "@/components/Wh";
+import { useHost, useMapChanged, useMapMarks, useMapPick } from "./host";
+import { LaneScan } from "./LaneScan";
 import { ItemText, LaneHead, loadLane, two, useInitial, useLockWh, useTag, Where, type LaneItems } from "./common";
 export const opHref = (office: boolean, op: string, tag: string, edit = false) => (office ? `/office/ops?do=${op}&` : `/mobile/${op}?`) + `lane=${encodeURIComponent(tag)}${edit ? "&edit=1" : ""}`;
 /** Thông tin một ô: xem hàng, gán mã cố định, khóa ô hỏng, đánh dấu sát cột, đổi số vị trí sâu. */
@@ -13,28 +15,30 @@ export function LaneInfo({ initial }: { initial?: string }) {
   const { wh, setWh } = useWh(), tag = useTag(), office = usePathname().startsWith("/office");
   const [l, setL] = useState<LaneItems>(), [note, setNote] = useState(""), [depth, setDepth] = useState(""), [assign, setAssign] = useState(false);
   const [err, setErr] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [rev, setRev] = useState(0);
-  useLockWh(!!l);
+  const host = useHost(), changed = useMapChanged();
+  useLockWh(!!l); useMapMarks(l?.code);
   async function open(raw: string) {
     setErr(""); setMsg("");
     try { const t = tag(raw), x = await loadLane(t.wh, t.code); if (t.wh !== wh) setWh(t.wh); setL(x); setNote(""); setDepth(String(x.depth)); setAssign(false); }
     catch (e) { setErr((e as Error).message); }
   }
   useInitial(initial, open);
+  useMapPick(open);
   async function act(action: string, body: object, ok: string) {
     setBusy(true); setErr(""); setMsg("");
-    try { await rpc(action, body); const x = await loadLane(l!.wh, l!.code); setL(x); setDepth(String(x.depth)); setNote(""); setAssign(false); setRev(rev + 1); setMsg(ok); }
+    try { await rpc(action, body); const x = await loadLane(l!.wh, l!.code); setL(x); setDepth(String(x.depth)); setNote(""); setAssign(false); setRev(rev + 1); setMsg(ok); changed(); }
     catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
-  if (!l) return (<><Scanner label="Quét tem ô cần xem" onScan={open} /><Err e={err} /></>);
+  if (!l) return (<><LaneScan wh={wh} label="Quét tem ô cần xem" onScan={open} /><Err e={err} /></>);
   const at = { wh: l.wh, lane: l.code }, t = `${l.wh}:${l.code}`;
   return (<>
     <LaneHead l={l} />
     <Where key={rev} wh={l.wh} lane={l.code} open={false} />
     {msg && <p className="msg" role="status">{msg}</p>}<Err e={err} />
     {l.pending && <p className="msg bad">Ô đang có phiếu đếm chờ duyệt.</p>}
-    <div className="actions">{l.can.move && <Link className="btn" href={opHref(office, "move", t)}>Chuyển hàng đi</Link>}{l.can.receive && l.zone !== "QT" && !l.locked && <Link className="btn" href={opHref(office, "receive", t)}>Cất hàng vào</Link>}
-      {l.can.count && <Link className="btn alt" href={opHref(office, "count", t)}>Đếm lại ô</Link>}{l.can.count && l.can.qty && <Link className="btn alt" href={opHref(office, "count", t, true)}>Sửa tồn ô</Link>}</div>
+    {!host && <div className="actions">{l.can.move && <Link className="btn" href={opHref(office, "move", t)}>Chuyển hàng đi</Link>}{l.can.receive && l.zone !== "QT" && !l.locked && <Link className="btn" href={opHref(office, "receive", t)}>Cất hàng vào</Link>}
+      {l.can.count && <Link className="btn alt" href={opHref(office, "count", t)}>Đếm lại ô</Link>}{l.can.count && l.can.qty && <Link className="btn alt" href={opHref(office, "count", t, true)}>Sửa tồn ô</Link>}</div>}
     <div className="card"><h2>Hàng trong ô</h2>{l.items.length ? l.items.map((i) => <div className="line" key={i.bin + i.sku + i.lot}><ItemText i={i} /></div>) : <p className="m">Chưa có hàng trên hệ thống.</p>}</div>
     {l.zone === "PL" && l.can.assign && <div className="card"><h2>Mã hàng cố định</h2><p>{l.sku ? <><b>{l.sku}</b> – {l.skuName}</> : "Chưa gán"}</p>
       {!assign ? <button className="btn alt wide" onClick={() => setAssign(true)}>{l.sku ? "Đổi mã" : "Gán mã"}</button> : <>

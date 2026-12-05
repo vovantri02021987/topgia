@@ -121,7 +121,7 @@ with sync_playwright() as pw:
     keeper.screenshot(path=f"{SHOTS}/overview-sg2.png")
     # cất hàng mới nhập trên điện thoại
     staff.goto(BASE + "/mobile/receive"); staff.select_option("[aria-label='Kho']", "8000")
-    expect(staff.locator(".tabs a")).to_have_count(4)
+    expect(staff.locator(".tabs a")).to_have_count(5)
     scan("KHONG-CO"); expect(staff.locator("p[role=alert]")).to_contain_text("Không có SKU")
     staff.wait_for_timeout(1600); scan("TG-KT01")
     staff.fill("#rlot", "kt-01"); staff.fill("#rexp", "2029-01-01"); staff.fill("#rcases", "4"); staff.fill("#ref", "PGH-7")
@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     scan("PL-E-01-07"); staff.locator("button", has_text="Xác nhận cất").click(); expect(staff.locator("p[role=alert]")).to_contain_text("đang khóa")
     keeper.click("button:text-is('Mở khóa ô')"); expect(keeper.locator("[role=status]")).to_contain_text("Đã mở khóa")
     # quét tem kho khác trên trang thao tác của web: không mất ô vừa quét
-    keeper.click("button:text-is('Quét ô khác')"); keeper.fill("#scan", "6000:PL-A-01-01"); keeper.press("#scan", "Enter")
+    keeper.goto(BASE + "/office/ops?do=lane"); keeper.fill("#scan", "6000:PL-A-01-01"); keeper.press("#scan", "Enter")
     expect(keeper.get_by_text("PL-A-01-01", exact=True).first).to_be_visible(); assert keeper.input_value("[aria-label='Kho']") == "6000"
     # sửa tồn trực tiếp trên web, người khác duyệt
     keeper.goto(BASE + "/office/ops?do=count&lane=8000:PL-E-01-07&edit=1"); expect(keeper.get_by_text("Đang sửa tồn của ô")).to_be_visible()
@@ -164,6 +164,40 @@ with sync_playwright() as pw:
     with keeper.expect_download() as dl: keeper.click("text=Xuất CSV")
     assert "CV-" in open(dl.value.path(), encoding="utf-8-sig").read()
     keeper.fill("[aria-label='Tìm trong thẻ kho']", "KHONGCO"); expect(keeper.get_by_text("Chưa có biến động")).to_be_visible()
+    # cập nhật trực tiếp trên sơ đồ: bấm ô nào thao tác ô đó
+    keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "8000")
+    pw = keeper.locator("rect[data-lane='PW-G-01-01']"); pl = keeper.locator("rect[data-lane='PL-E-01-07']"); aside = keeper.locator("aside")
+    pw.nth(12).click(); aside.get_by_role("button", name="Cất hàng", exact=True).click()
+    expect(keeper.locator("aside .n")).to_have_text("PW-G-01-01")
+    keeper.fill("#scan", "TG-KT01"); keeper.press("#scan", "Enter"); expect(keeper.locator("#rlot")).to_be_visible()
+    expect(keeper.locator("#todepth")).to_have_value("13")
+    keeper.fill("#rlot", "KT-01"); keeper.fill("#rexp", "2029-01-01"); keeper.fill("#rloose", "10")
+    pw.nth(11).click(); expect(keeper.locator("#todepth")).to_have_value("12")
+    keeper.locator("aside button", has_text="Xác nhận cất").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã cất 10")
+    aside.get_by_role("button", name="Chuyển hàng", exact=True).click(); keeper.fill("#mloose", "4")
+    pl.nth(1).click(); expect(keeper.locator("#todepth")).to_have_value("2")
+    expect(keeper.locator("svg.map rect.c.sel.to")).to_have_count(3)
+    keeper.screenshot(path=f"{SHOTS}/map-update.png")
+    keeper.locator("aside button", has_text="Xác nhận chuyển").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã chuyển · CV-")
+    aside.get_by_role("button", name="Xem", exact=True).click(); expect(keeper.locator("aside tbody")).to_contain_text("4 Hộp")
+    # sửa tồn trên sơ đồ: bấm vị trí cùng ô để chọn vị trí sâu, đổi thao tác khi còn dòng chưa gửi thì hỏi lại
+    aside.get_by_role("button", name="Sửa tồn", exact=True).click(); expect(keeper.get_by_text("Đang sửa tồn của ô")).to_be_visible()
+    pl.nth(0).click(); expect(keeper.locator("#depth")).to_have_value("1")
+    expect(keeper.locator("#sku")).to_have_value("TG-KT01"); keeper.fill("#lot", "KT-01"); keeper.fill("#exp", "2029-01-01"); keeper.fill("#loose", "1"); keeper.click("text=+ Thêm dòng")
+    keeper.locator("aside button", has_text="Gửi phiếu").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã gửi KD-")
+    expect(keeper.locator("svg.map rect[data-lane='PL-E-01-07']").first).to_have_attribute("fill", "var(--wait)")
+    # điện thoại: tab Sơ đồ, và chọn ô từ sơ đồ thay cho quét
+    staff.goto(BASE + "/mobile/map"); expect(staff.locator(".zoom .m")).to_have_text("300%")
+    staff.locator("rect[data-lane='PW-G-01-01']").nth(11).click()
+    expect(staff.locator("aside tbody")).to_contain_text("KT-01"); expect(staff.locator("aside tbody")).not_to_contain_text("Hộp")
+    expect(staff.locator("aside").get_by_role("button", name="Sửa tồn")).to_have_count(0)
+    staff.locator("aside").get_by_role("button", name="Chuyển hàng", exact=True).click(); expect(staff.locator("#mcases")).to_be_visible()
+    staff.screenshot(path=f"{SHOTS}/mobile-map.png", full_page=True)
+    staff.goto(BASE + "/mobile/move"); staff.click("text=Chọn trên sơ đồ")
+    dlg = staff.get_by_role("dialog"); dlg.locator("[aria-label='Tìm ô hoặc mã hàng']").fill("PW-G-01-01")
+    dlg.locator("rect[data-lane='PW-G-01-01']").nth(13).click(); expect(dlg.locator("svg.map circle.cell")).to_have_count(1); staff.screenshot(path=f"{SHOTS}/mobile-picker.png")
+    dlg.get_by_role("button", name="Chọn PW-G-01-01-14").click(); expect(staff.locator("#mcases")).to_be_visible(); expect(staff.get_by_role("dialog")).to_have_count(0)
+    assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang khi chọn trên sơ đồ"
     staff.set_viewport_size({"width": 360, "height": 640}); staff.goto(BASE + "/mobile/move"); expect(staff.locator("#scan")).to_be_visible()
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang trên điện thoại nhỏ"
     staff.screenshot(path=f"{SHOTS}/pda-small.png")

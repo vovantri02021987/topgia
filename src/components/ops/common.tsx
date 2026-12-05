@@ -4,6 +4,7 @@ import { dmy, fmt, rpc } from "@/components/api";
 import { useWh } from "@/components/Wh";
 import { WhMap, type Lane } from "@/components/WhMap";
 import { asWh, WAREHOUSES, type Wh } from "@/lib/const";
+import { useHost } from "./host";
 export type Item = { depth: number; bin: string; sku: string; name: string; lot: string; mfg: string | null; exp: string; upc: number; uom: string; qty: number | null };
 export type LaneItems = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; pillars: number[]; items: Item[];
   can: { qty: boolean; count: boolean; move: boolean; receive: boolean; assign: boolean; lock: boolean; edit: boolean; release: boolean } };
@@ -14,10 +15,11 @@ export const isInt = (v: string) => v === "" || /^\d+$/.test(v);
 
 /** Tem ghi "MÃ_KHO:Ô" thì theo kho in trên tem; gõ tay không có mã kho thì theo kho đang chọn. */
 export function useTag() {
-  const { wh } = useWh();
+  const { wh } = useWh(), host = useHost();
   return (raw: string): { wh: Wh; code: string } => {
     const m = raw.trim().toUpperCase().match(/^([^:]+):(.*)$/);
     if (m && asWh(m[1]) !== m[1]) throw new Error(`Tem của kho ${m[1]} chưa được khai báo`);
+    if (m && host && m[1] !== wh) throw new Error(`Tem của kho ${m[1]}, hãy đổi kho ở đầu trang`);
     return m ? { wh: m[1] as Wh, code: m[2] } : { wh, code: raw.trim().toUpperCase() };
   };
 }
@@ -39,8 +41,8 @@ export function useRequestId() {
 }
 /** Bản đồ nhỏ "bạn đang ở đâu". Không tải được thì ẩn, không chặn thao tác. */
 export function Where({ wh, lane, open = true }: { wh: Wh; lane: string; open?: boolean }) {
-  const [lanes, setLanes] = useState<Lane[]>();
-  useEffect(() => { let live = true; rpc<Lane[]>("map", { wh }).then((d) => live && setLanes(d)).catch(() => {}); return () => { live = false; }; }, [wh]);
+  const [lanes, setLanes] = useState<Lane[]>(), host = useHost();
+  useEffect(() => { if (host) return; let live = true; rpc<Lane[]>("map", { wh }).then((d) => live && setLanes(d)).catch(() => {}); return () => { live = false; }; }, [wh, host]);
   const found = lanes?.find((l) => l.code === lane);
   if (!found?.bins.some((b) => b.x !== null)) return null;
   return <details className="card where" open={open}><summary>Vị trí ô {lane} trong kho</summary><WhMap wh={wh} lanes={lanes!} selected={lane} mini /></details>;
@@ -51,6 +53,8 @@ export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string
     {l.locked && <p className="msg bad">Ô đang khóa: {l.locked}</p>}</div>);
 }
 export const ItemText = ({ i }: { i: Item }) => <span><b>Sâu {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot} · HSD {dmy(i.exp)}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
+/** Vị trí sâu ghi trong mã đã chọn (ô-NN), 0 nếu chỉ chọn cả ô. */
+export const depthIn = (code: string, lane: string) => (code !== lane && code.startsWith(lane + "-") ? +code.slice(-2) : 0);
 /** Gợi ý vị trí sâu khi nhận hàng: vị trí đã chứa đúng mã + lô, nếu không thì vị trí trống trong cùng nhất (cất từ trong ra). */
 export function suggestDepth(l: LaneItems, sku: string, lot: string) {
   const same = l.items.find((i) => i.sku === sku && i.lot === lot);
