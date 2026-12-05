@@ -31,6 +31,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "lane.depth": act(z.object({ wh, lane: code, depth: z.number().int().min(1).max(30) }), (me, i) => call("fn_lane_depth", [me, i.wh, i.lane, i.depth])),
   "bin.pillar": act(z.object({ wh, lane: code, depth: z.number().int().min(1).max(100), pillar: z.boolean() }), (me, i) => call("fn_bin_pillar", [me, i.wh, i.lane, i.depth, i.pillar])),
   "sku.get": act(z.object({ code }), (me, i) => call("fn_sku_get", [me, i.code])),
+  "sku.search": act(z.object({ q: z.string().trim().max(100) }), (me, i) => call("fn_sku_search", [me, i.q])),
   "slot.suggest": act(z.object({ wh, sku: code, lot: z.string().trim().max(40).default("") }), (me, i) => call("fn_slot_suggest", [me, i.wh, i.sku, i.lot])),
   "stock.move": act(z.object({ wh, fromBin: code, sku: code, lot: code, toLane: code, toDepth: z.number().int().min(1).max(100), cases: count, loose: count, all: z.boolean(), requestId: z.uuid() }),
     (me, i) => call("fn_move", [me, i.wh, i.fromBin, i.sku, i.lot, i.toLane, i.toDepth, i.cases, i.loose, i.all, i.requestId])),
