@@ -4,7 +4,7 @@ import { dmy, dt, fmt, rpc, useRpc } from "@/components/api";
 import { Err, Pager } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { WAREHOUSES } from "@/lib/const";
-type C = { id: number; docNo: string; lane: string; at: string; by: string; decider: string | null; note: string | null; systemQty: number; countQty: number; lines: { depth: number; sku: string; lot: string; exp: string; qty: number }[] };
+type C = { id: number; kind: string; docNo: string; lane: string; at: string; by: string; decider: string | null; note: string | null; systemQty: number; countQty: number; lines: { depth: number; sku: string; lot: string; exp: string; qty: number }[] };
 const TABS = [["SUBMITTED", "Chờ duyệt"], ["APPROVED", "Đã duyệt"], ["REJECTED", "Từ chối"]];
 export default function Counts() {
   const { wh } = useWh();
@@ -22,7 +22,7 @@ export default function Counts() {
     {msg && <p className="msg" role="status">{msg}</p>}<Err e={bad || error} />
     {data?.rows.length === 0 && <p className="m">Không có phiếu.</p>}
     {data?.rows.map((c) => <div className="card" key={c.id} data-doc={c.docNo}>
-      <h2>{c.lane} · {c.docNo}</h2><p className="m">{c.by} đếm lúc {dt(c.at)}{c.decider ? ` · xử lý: ${c.decider}` : ""}{c.note ? ` · ${c.note}` : ""}</p>
+      <h2>{c.lane} · {c.docNo}{c.kind === "EDIT" && <span className="tag">Sửa tồn trực tiếp</span>}</h2><p className="m">{c.by} đếm lúc {dt(c.at)}{c.decider ? ` · xử lý: ${c.decider}` : ""}{c.note ? ` · ${c.note}` : ""}</p>
       {status === "SUBMITTED" && <p>Tồn hệ thống <b>{fmt(c.systemQty)}</b> → đếm được <b>{fmt(c.countQty)}</b> (lệch {c.countQty - c.systemQty > 0 ? "+" : ""}{fmt(c.countQty - c.systemQty)})</p>}
       {c.lines.length ? <div className="sc"><table><thead><tr><th>Sâu</th><th>Mã hàng</th><th>Lô</th><th>HSD</th><th className="num">Số lượng</th></tr></thead><tbody>{c.lines.map((l, i) => <tr key={i}><td>{l.depth}</td><td>{l.sku}</td><td>{l.lot}</td><td>{dmy(l.exp)}</td><td className="num">{fmt(l.qty)}</td></tr>)}</tbody></table></div> : <p><b>Ô trống</b></p>}
       {status === "SUBMITTED" && <div className="row" style={{ marginTop: 10 }}><button className="btn" disabled={busy} onClick={() => decide(c, true)}>Duyệt</button><input placeholder="Lý do từ chối" value={notes[c.id] ?? ""} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} /><button className="btn red" disabled={busy} onClick={() => decide(c, false)}>Từ chối</button></div>}

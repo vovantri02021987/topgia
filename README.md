@@ -19,6 +19,11 @@ Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000 
 | Duyệt phiếu đếm (người đếm không tự duyệt) | `/office/count` |
 | Tồn theo vị trí / lô / HSD, xuất CSV | `/office/stock` |
 | Tài khoản, phân quyền 6 vai trò, nhật ký | `/office/users`, `/office/audit` |
+| Chuyển vị trí, châm hàng PW → PL: quét ô đi, chọn mã/lô, số lượng, quét ô đến; gợi ý ô nhận, nhắc FEFO | `/mobile/move`, `/office/ops` |
+| Cất hàng mới nhập (nhà máy/OEM): mã, lô, NSX/HSD, số phiếu giao, ô cất; chưa có bước QC | `/mobile/receive`, `/office/ops` |
+| Sửa tồn một ô (đếm lại hoặc sửa mã/lô/HSD/số lượng), người khác duyệt chênh lệch | `/mobile/count`, `/office/ops` |
+| Thông tin ô: gán/đổi mã cố định, khóa ô hỏng, đánh dấu sát cột, đổi số vị trí sâu | `/mobile/lane`, `/office/ops` |
+| Thẻ kho: mọi biến động theo vị trí/mã/lô/số phiếu, xuất CSV | `/office/moves` |
 
 ## Quy tắc kho được khóa trong database
 

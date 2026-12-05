@@ -1,0 +1,71 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { dmy, fmt, rpc } from "@/components/api";
+import { useWh } from "@/components/Wh";
+import { WhMap, type Lane } from "@/components/WhMap";
+import { asWh, WAREHOUSES, type Wh } from "@/lib/const";
+export type Item = { depth: number; bin: string; sku: string; name: string; lot: string; mfg: string | null; exp: string; upc: number; uom: string; qty: number | null };
+export type LaneItems = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; pillars: number[]; items: Item[];
+  can: { qty: boolean; count: boolean; move: boolean; receive: boolean; assign: boolean; lock: boolean; edit: boolean; release: boolean } };
+export const two = (n: number) => String(n).padStart(2, "0");
+export const ZONE: Record<string, string> = { PL: "Khu nhặt hàng", PW: "Khu lưu trữ", QT: "Khu hàng hoàn (biệt trữ)" };
+export const qtyText = (i: Item) => (i.qty === null ? "" : `${fmt(i.qty)} ${i.uom}${i.upc > 1 ? ` (${fmt(Math.floor(i.qty / i.upc))} thùng + ${fmt(i.qty % i.upc)} lẻ)` : ""}`);
+export const isInt = (v: string) => v === "" || /^\d+$/.test(v);
+
+/** Tem ghi "MÃ_KHO:Ô" thì theo kho in trên tem; gõ tay không có mã kho thì theo kho đang chọn. */
+export function useTag() {
+  const { wh } = useWh();
+  return (raw: string): { wh: Wh; code: string } => {
+    const m = raw.trim().toUpperCase().match(/^([^:]+):(.*)$/);
+    if (m && asWh(m[1]) !== m[1]) throw new Error(`Tem của kho ${m[1]} chưa được khai báo`);
+    return m ? { wh: m[1] as Wh, code: m[2] } : { wh, code: raw.trim().toUpperCase() };
+  };
+}
+export const loadLane = async (wh: Wh, code: string): Promise<LaneItems> => ({ ...(await rpc<Omit<LaneItems, "wh">>("lane.items", { wh, lane: code })), wh });
+/** Mở sẵn ô được truyền qua đường dẫn (từ sơ đồ hoặc màn hình khác). */
+export function useInitial(initial: string | undefined, open: (raw: string) => void) {
+  const done = useRef(false);
+  useEffect(() => { if (initial && !done.current) { done.current = true; open(initial); } });
+}
+/** Khóa ô chọn kho khi đang làm dở một ô. */
+export function useLockWh(active: boolean) {
+  const { lock } = useWh();
+  useEffect(() => { lock(active); return () => lock(false); }, [active, lock]);
+}
+/** Gửi lại cùng nội dung (mất mạng, bấm đúp) giữ nguyên mã yêu cầu; nội dung đổi thì cấp mã mới. */
+export function useRequestId() {
+  const r = useRef({ key: "", id: "" });
+  return { of(payload: unknown) { const key = JSON.stringify(payload); if (r.current.key !== key) r.current = { key, id: crypto.randomUUID() }; return r.current.id; }, clear() { r.current = { key: "", id: "" }; } };
+}
+/** Bản đồ nhỏ "bạn đang ở đâu". Không tải được thì ẩn, không chặn thao tác. */
+export function Where({ wh, lane, open = true }: { wh: Wh; lane: string; open?: boolean }) {
+  const [lanes, setLanes] = useState<Lane[]>();
+  useEffect(() => { let live = true; rpc<Lane[]>("map", { wh }).then((d) => live && setLanes(d)).catch(() => {}); return () => { live = false; }; }, [wh]);
+  const found = lanes?.find((l) => l.code === lane);
+  if (!found?.bins.some((b) => b.x !== null)) return null;
+  return <details className="card where" open={open}><summary>Vị trí ô {lane} trong kho</summary><WhMap wh={wh} lanes={lanes!} selected={lane} mini /></details>;
+}
+export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked?: string | null }; title?: string }) {
+  return (<div className="card">{title && <div className="m">{title}</div>}<div className="n">{l.code}</div>
+    <div className="m">{WAREHOUSES[l.wh].name} · {ZONE[l.zone]} · {l.depth} vị trí sâu (01 sát lối đi){l.sku ? ` · Ô dành cho ${l.sku} – ${l.skuName}` : ""}</div>
+    {l.locked && <p className="msg bad">Ô đang khóa: {l.locked}</p>}</div>);
+}
+export const ItemText = ({ i }: { i: Item }) => <span><b>Sâu {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot} · HSD {dmy(i.exp)}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
+/** Gợi ý vị trí sâu khi nhận hàng: vị trí đã chứa đúng mã + lô, nếu không thì vị trí trống trong cùng nhất (cất từ trong ra). */
+export function suggestDepth(l: LaneItems, sku: string, lot: string) {
+  const same = l.items.find((i) => i.sku === sku && i.lot === lot);
+  if (same) return same.depth;
+  for (let d = l.depth; d >= 1; d--) if (!l.items.some((i) => i.depth === d)) return d;
+  return 1;
+}
+export function DepthSelect({ lane, value, set }: { lane: LaneItems; value: number; set: (n: number) => void }) {
+  return (<><label className="lb" htmlFor="todepth">Vị trí sâu đặt hàng</label><select id="todepth" value={value} onChange={(e) => set(+e.target.value)}>{Array.from({ length: lane.depth }, (_, i) => i + 1).map((d) => {
+    const has = lane.items.filter((x) => x.depth === d);
+    return <option key={d} value={d}>{two(d)}{has.length ? ` – đang có ${has.map((x) => x.sku + " lô " + x.lot).join(", ")}` : " – trống"}</option>; })}</select></>);
+}
+export function Suggest({ wh, sku, lot, pick }: { wh: Wh; sku: string; lot: string; pick: (code: string) => void }) {
+  const [rows, setRows] = useState<{ code: string; why: string; free: number }[]>([]);
+  useEffect(() => { let live = true; rpc<typeof rows>("slot.suggest", { wh, sku, lot }).then((d) => live && setRows(d)).catch(() => {}); return () => { live = false; }; }, [wh, sku, lot]);
+  if (!rows.length) return null;
+  return <details className="card" open><summary><b>Gợi ý ô ({rows.length})</b></summary>{rows.map((r) => <button type="button" key={r.code} className="item" onClick={() => pick(r.code)}><b>{r.code}</b><span className="m">{r.why}{r.free > 0 ? ` · còn ${r.free} vị trí` : ""}</span></button>)}</details>;
+}

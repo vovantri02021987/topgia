@@ -1,0 +1,74 @@
+"use client";
+import { useState } from "react";
+import { fmt, rpc } from "@/components/api";
+import { Scanner } from "@/components/Scanner";
+import { Err } from "@/components/ui";
+import { useWh } from "@/components/Wh";
+import type { Wh } from "@/lib/const";
+import { isInt, LaneHead, loadLane, two, useInitial, useLockWh, useRequestId, useTag, Where } from "./common";
+type Info = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; rev: number; canEdit: boolean };
+type Line = { depth: number; sku: string; lot: string; mfg: string; exp: string; cases: string; loose: string };
+const empty = (sku: string): Line => ({ depth: 1, sku, lot: "", mfg: "", exp: "", cases: "", loose: "" });
+/** Đếm mù một ô, hoặc (người được xem tồn) nạp tồn hiện tại rồi sửa. Cả hai đều chờ người khác duyệt mới đổi tồn. */
+export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
+  const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
+  const [info, setInfo] = useState<Info>(), [lines, setLines] = useState<Line[]>([]), [f, setF] = useState<Line>(empty("")), [kind, setKind] = useState<"COUNT" | "EDIT">("COUNT");
+  const [err, setErr] = useState(""), [done, setDone] = useState(""), [busy, setBusy] = useState(false);
+  useLockWh(!!info);
+  async function current(i: Info) {
+    const l = await loadLane(i.wh, i.code);
+    setLines(l.items.map((x) => ({ depth: x.depth, sku: x.sku, lot: x.lot, mfg: x.mfg ?? "", exp: x.exp, cases: String(Math.floor(x.qty! / x.upc)), loose: String(x.qty! % x.upc) })));
+    setKind("EDIT");
+  }
+  async function open(raw: string, load = false) {
+    setErr(""); setDone("");
+    try {
+      const t = tag(raw), i = { ...(await rpc<Omit<Info, "wh">>("lane.info", { wh: t.wh, lane: t.code })), wh: t.wh };
+      if (t.wh !== wh) setWh(t.wh);
+      setInfo(i); setLines([]); setKind("COUNT"); setF(empty(i.sku ?? "")); req.clear();
+      if (load && i.canEdit && !i.pending) await current(i);
+    } catch (e) { setErr((e as Error).message); }
+  }
+  useInitial(initial, (r) => open(r, edit));
+  function add() {
+    setErr("");
+    const sku = f.sku.trim().toUpperCase(), lot = f.lot.trim().toUpperCase();
+    if (!sku || !lot || !f.exp) return setErr("Nhập đủ mã hàng, số lô và hạn sử dụng");
+    if (![f.cases, f.loose].every(isInt) || !(+f.cases || +f.loose)) return setErr("Nhập số thùng hoặc số lẻ (số nguyên, lớn hơn 0)");
+    if (info!.zone === "PL" && lines.some((l) => l.sku !== sku)) return setErr("Mỗi ô PL chỉ chứa tối đa 1 mã hàng");
+    if (lines.some((l) => l.depth === f.depth && l.sku === sku && l.lot === lot)) return setErr("Đã có dòng này, bấm Sửa ở dòng đó nếu cần đổi");
+    setLines([...lines, { ...f, sku, lot }]);
+    setF({ ...f, depth: Math.min(info!.depth, f.depth + 1), cases: "", loose: "" });
+  }
+  async function send() {
+    if (f.cases || f.loose) return setErr("Còn số lượng chưa bấm Thêm dòng");
+    if (!lines.length && !confirm(`Xác nhận ô ${info!.code} KHÔNG có hàng?`)) return;
+    setBusy(true); setErr("");
+    const body = { wh: info!.wh, lane: info!.code, rev: info!.rev, kind, lines: lines.map((l) => ({ depth: l.depth, sku: l.sku, lot: l.lot, mfg: l.mfg || null, exp: l.exp, cases: +l.cases || 0, loose: +l.loose || 0 })) };
+    try { const r = await rpc("count.submit", { ...body, requestId: req.of(body) }); setDone(`Đã gửi ${r.docNo} cho ô ${info!.code}. Chờ thủ kho duyệt.`); setInfo(undefined); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }
+  const set = (k: keyof Line) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<Scanner label="Quét tem ô cần đếm" onScan={open} /><Err e={err} /></>);
+  return (<>
+    <LaneHead l={info} />
+    <Where wh={info.wh} lane={info.code} open={kind === "COUNT"} />
+    {info.pending ? <p className="msg bad">Ô này đang có phiếu chờ duyệt, chưa đếm lại được.</p> : <>
+      {info.canEdit && kind === "COUNT" && !lines.length && <button className="btn alt wide" onClick={() => current(info).catch((e) => setErr(e.message))}>Nạp tồn hiện tại để sửa</button>}
+      {kind === "EDIT" && <p className="msg">Đang sửa tồn của ô: sửa hoặc xóa dòng sai, thêm dòng thiếu rồi gửi. Tồn chỉ đổi sau khi người khác duyệt.</p>}
+      <div className="card">
+        <label className="lb" htmlFor="depth">Vị trí sâu</label><select id="depth" value={f.depth} onChange={(e) => setF({ ...f, depth: +e.target.value })}>{Array.from({ length: info.depth }, (_, i) => <option key={i} value={i + 1}>{two(i + 1)}</option>)}</select>
+        <label className="lb" htmlFor="sku">Mã hàng</label><input id="sku" value={f.sku} onChange={set("sku")} readOnly={info.zone === "PL" && !!info.sku} autoCapitalize="characters" />
+        <label className="lb" htmlFor="lot">Số lô</label><input id="lot" value={f.lot} onChange={set("lot")} autoCapitalize="characters" />
+        <div className="two"><div><label className="lb" htmlFor="mfg">NSX (nếu có)</label><input id="mfg" type="date" value={f.mfg} onChange={set("mfg")} /></div><div><label className="lb" htmlFor="exp">Hạn sử dụng</label><input id="exp" type="date" value={f.exp} onChange={set("exp")} /></div></div>
+        <div className="two"><div><label className="lb" htmlFor="cases">Số thùng</label><input id="cases" inputMode="numeric" value={f.cases} onChange={set("cases")} /></div><div><label className="lb" htmlFor="loose">Số lẻ</label><input id="loose" inputMode="numeric" value={f.loose} onChange={set("loose")} /></div></div>
+        <button className="btn alt wide" style={{ marginTop: 10 }} onClick={add}>+ Thêm dòng</button></div>
+      <Err e={err} />
+      {lines.map((l, i) => <div className="card row nw" key={i} style={{ justifyContent: "space-between" }}><span><b>Sâu {two(l.depth)}</b> · {l.sku}<br /><span className="m">Lô {l.lot} · {fmt(+l.cases || 0)} thùng + {fmt(+l.loose || 0)} lẻ</span></span>
+        <span className="row nw" style={{ margin: 0 }}><button className="btn alt" onClick={() => { setF(l); setLines(lines.filter((_, j) => j !== i)); }}>Sửa</button><button className="btn red" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Xóa</button></span></div>)}
+      <button className="btn wide" disabled={busy} onClick={send}>{busy ? "Đang gửi…" : lines.length ? `Gửi phiếu (${lines.length} dòng)` : "Báo ô trống"}</button></>}
+    {info.pending && <Err e={err} />}
+    <button className="btn alt wide" onClick={() => { if (!lines.length || confirm("Bỏ các dòng chưa gửi?")) { setInfo(undefined); setErr(""); } }}>Quét ô khác</button>
+  </>);
+}
