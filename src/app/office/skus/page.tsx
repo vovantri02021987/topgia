@@ -18,7 +18,7 @@ export default function Skus() {
   async function run(fn: () => Promise<string>) { setBusy(true); setMsg(""); setBad(""); try { setMsg(await fn()); reload(); } catch (e) { setBad((e as Error).message); } setBusy(false); }
   return (<>
     <h1>Mã hàng</h1>
-    <div className="g k"><div className="card"><h2>Nạp danh mục</h2><p className="m">Dán từ Excel, mỗi dòng: Mã · Tên · Quy cách đóng gói · ĐVT · Số đơn vị/thùng · Thùng/pallet · Hạn dùng (ngày). Mã đã có sẽ được cập nhật; cột để trống thì giữ giá trị cũ.</p>
+    <div className="g k"><div className="card"><h2>Nạp danh mục</h2><p className="m">Dán từ Excel, mỗi dòng: Mã · Tên · Quy cách đóng gói · ĐVT · Số đơn vị/thùng · Quy cách xếp pallet (số thùng-kiện/pallet) · Hạn dùng (ngày). Mã đã có sẽ được cập nhật; cột để trống thì giữ giá trị cũ.</p>
       <textarea aria-label="Danh mục mã hàng" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
       <button className="btn" disabled={busy || !text.trim()} onClick={() => run(async () => {
         const rows = cells(text).map((r, i) => { if (!r[0] || !r[1]) throw new Error(`Dòng ${i + 1}: thiếu mã hoặc tên`); return { code: r[0], name: r[1], pack_spec: r[2] || undefined, uom: r[3] || undefined, units_per_case: num(r[4], i + 1, "số đơn vị/thùng"), cases_per_pallet: num(r[5], i + 1, "thùng/pallet"), shelf_life_days: num(r[6], i + 1, "hạn dùng") }; });
@@ -28,7 +28,7 @@ export default function Skus() {
         <button className="btn" disabled={busy || !slots.trim()} onClick={() => run(async () => { const r = await rpc("slot.assign", { wh, rows: cells(slots).map((r) => ({ lane: r[0], sku: r[1] || null })) }); setSlots(""); return `Đã gán ${r.count} ô`; })}>Gán</button></div></div>
     {msg && <p className="msg" role="status">{msg}</p>}<Err e={bad || error} />
     <div className="card" style={{ marginTop: 12 }}><div className="row"><input placeholder="Tìm mã, tên, quy cách đóng gói" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></div>
-      <div className="sc"><table><thead><tr><th>Mã</th><th>Tên</th><th>Quy cách đóng gói</th><th>ĐVT</th><th className="num">ĐV/thùng</th><th className="num">Thùng/pallet</th><th className="num">Hạn dùng (ngày)</th></tr></thead>
+      <div className="sc"><table><thead><tr><th>Mã</th><th>Tên</th><th>Quy cách đóng gói</th><th>ĐVT</th><th className="num">ĐV/thùng</th><th className="num">Thùng-kiện/pallet</th><th className="num">Hạn dùng (ngày)</th></tr></thead>
         <tbody>{data?.rows.map((s) => <tr key={s.code}><td><b>{s.code}</b></td><td>{s.name}</td><td>{s.pack_spec}</td><td>{s.uom}</td><td className="num">{s.units_per_case}</td><td className="num">{s.cases_per_pallet}</td><td className="num">{s.shelf_life_days}</td></tr>)}</tbody></table></div>
       {data && <Pager page={page} total={data.total} size={100} set={setPage} />}</div>
   </>);

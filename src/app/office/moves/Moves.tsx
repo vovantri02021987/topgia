@@ -4,7 +4,7 @@ import { dmy, downloadCsv, dt, fmt, rpc, useRpc } from "@/components/api";
 import { Err, Pager } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { WAREHOUSES } from "@/lib/const";
-type R = { id: number; at: string; type: string; doc: string; bin: string; sku: string; name: string; lot: string; change: number; after: number; uom: string; by: string; source: string | null; ref: string | null; other: string | null };
+type R = { id: number; at: string; type: string; doc: string; bin: string; sku: string; name: string; lot: string; change: number; after: number; by: string; source: string | null; ref: string | null; other: string | null };
 const TYPE: Record<string, string> = { OPENING: "Tồn đầu kỳ", COUNT_ADJ: "Điều chỉnh sau đếm", MOVE_OUT: "Chuyển đi", MOVE_IN: "Chuyển đến", RECEIVE: "Nhập mới" };
 const note = (r: R) => r.type === "RECEIVE" ? [r.source === "OEM" ? "OEM" : "Nhà máy", r.ref].filter(Boolean).join(" · ") : r.other ? `${r.type === "MOVE_OUT" ? "→" : "←"} ${r.other}` : "";
 export function Moves({ initial }: { initial: string }) {
@@ -17,11 +17,11 @@ export function Moves({ initial }: { initial: string }) {
       <button className="btn alt" onClick={reload}>Tải lại</button>
       <button className="btn alt" onClick={async () => { setBad(""); try { const d = await rpc<{ total: number; rows: R[] }>("movement.list", { wh, q, page: 1, all: true });
         if (d.total > d.rows.length) throw new Error("Quá 20.000 dòng, hãy lọc bớt trước khi xuất");
-        downloadCsv(`the-kho-${wh}.csv`, [["Thời điểm", "Loại", "Số phiếu", "Vị trí", "Mã hàng", "Tên", "Lô", "Thay đổi", "Tồn sau", "ĐVT", "Ghi chú", "Người thực hiện"], ...d.rows.map((r) => [dt(r.at), TYPE[r.type], r.doc, r.bin, r.sku, r.name, r.lot, r.change, r.after, r.uom, note(r), r.by])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button></div>
+        downloadCsv(`the-kho-${wh}.csv`, [["Thời điểm", "Loại", "Số phiếu", "Vị trí", "Mã hàng", "Tên", "Lô", "Thay đổi", "Tồn sau", "ĐVT", "Ghi chú", "Người thực hiện"], ...d.rows.map((r) => [dt(r.at), TYPE[r.type], r.doc, r.bin, r.sku, r.name, r.lot, r.change, r.after, "thùng/kiện", note(r), r.by])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button></div>
     <Err e={bad || error} />
     <div className="card sc"><table><thead><tr><th>Thời điểm</th><th>Loại</th><th>Số phiếu</th><th>Vị trí</th><th>Mã / lô</th><th className="num">Thay đổi</th><th className="num">Tồn sau</th><th>Người thực hiện</th></tr></thead>
       <tbody>{data?.rows.map((r) => <tr key={r.id}><td>{dt(r.at)}</td><td>{TYPE[r.type]}<br /><span className="m">{note(r)}</span></td><td>{r.doc}</td><td>{r.bin}</td><td><b>{r.sku}</b><br /><span className="m">{r.name} · lô {r.lot}</span></td>
-        <td className="num"><b style={{ color: r.change < 0 ? "var(--bad)" : "var(--tealInk)" }}>{r.change > 0 ? "+" : ""}{fmt(r.change)}</b></td><td className="num">{fmt(r.after)} {r.uom}</td><td>{r.by}</td></tr>)}</tbody></table>
+        <td className="num"><b style={{ color: r.change < 0 ? "var(--bad)" : "var(--tealInk)" }}>{r.change > 0 ? "+" : ""}{fmt(r.change)}</b></td><td className="num">{fmt(r.after)} thùng/kiện</td><td>{r.by}</td></tr>)}</tbody></table>
       {data?.total === 0 && <p className="m">Chưa có biến động.</p>}</div>
     {data && <Pager page={page} total={data.total} size={100} set={setPage} />}
   </>);

@@ -153,3 +153,9 @@ Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/
 - Cất hàng, Đếm tồn / Sửa tồn, Gán mã cố định cho ô PL: ô "Tên hàng", gõ từ 2 ký tự, có dấu hoặc không dấu, không cần đúng thứ tự từ; chọn trong danh sách thì mã tự điền.
 - Gõ hoặc quét mã thì tên hiện ra. Sửa tên đã chọn thì mã cũ bị bỏ.
 - Hàm `fn_sku_search` (db/007), tối đa 20 kết quả, quyền `sku.view`.
+
+## Nhập theo pallet nguyên và thùng/kiện lẻ (05/12/2026)
+- Cất hàng, Đếm tồn / Sửa tồn, Chuyển hàng: "Số pallet nguyên", "Số thùng/kiện lẻ", "Tổng số lượng" tự tính = pallet nguyên × quy cách xếp pallet (`skus.cases_per_pallet`) + thùng/kiện lẻ.
+- Số tồn tính bằng thùng/kiện (db/008). `units_per_case` không còn dùng để tính tồn.
+- Mã chưa có quy cách xếp pallet: khóa ô pallet, chỉ nhập thùng/kiện lẻ. Nạp quy cách ở cột "Quy cách xếp pallet" khi nạp danh mục.
+- Ẩn ô Hạn sử dụng, không bắt buộc. Nếu có NSX và mã có khai hạn dùng (ngày) thì hệ thống tự suy ra; không có thì để trống (không xếp FEFO, không cảnh báo cận date cho dòng đó).

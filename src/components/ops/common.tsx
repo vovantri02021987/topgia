@@ -5,13 +5,32 @@ import { useWh } from "@/components/Wh";
 import { WhMap, type Lane } from "@/components/WhMap";
 import { asWh, WAREHOUSES, type Wh } from "@/lib/const";
 import { useHost } from "./host";
-export type Item = { depth: number; bin: string; sku: string; name: string; lot: string; mfg: string | null; exp: string; upc: number; uom: string; qty: number | null };
+export type Item = { depth: number; bin: string; sku: string; name: string; lot: string; mfg: string | null; exp: string | null; perPallet: number | null; uom: string; qty: number | null };
 export type LaneItems = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; pillars: number[]; items: Item[];
   can: { qty: boolean; count: boolean; move: boolean; receive: boolean; assign: boolean; lock: boolean; edit: boolean; release: boolean } };
 export const two = (n: number) => String(n).padStart(2, "0");
 export const ZONE: Record<string, string> = { PL: "Khu nhặt hàng", PW: "Khu lưu trữ", QT: "Khu hàng hoàn (biệt trữ)" };
-export const qtyText = (i: Item) => (i.qty === null ? "" : `${fmt(i.qty)} ${i.uom}${i.upc > 1 ? ` (${fmt(Math.floor(i.qty / i.upc))} thùng + ${fmt(i.qty % i.upc)} lẻ)` : ""}`);
+/** Số tồn tính bằng thùng/kiện. */
+export const UNIT = "thùng/kiện";
+export const qtyText = (i: Item) => (i.qty === null ? "" : `${fmt(i.qty)} ${UNIT}${i.perPallet && i.qty >= i.perPallet ? ` (${fmt(Math.floor(i.qty / i.perPallet))} pallet nguyên + ${fmt(i.qty % i.perPallet)} lẻ)` : ""}`);
 export const isInt = (v: string) => v === "" || /^\d+$/.test(v);
+/** Tổng = pallet nguyên × quy cách xếp pallet + thùng/kiện lẻ; null khi có pallet mà chưa biết quy cách. */
+export const totalQty = (pallets: string, loose: string, per: number | null | undefined) => (+pallets && !per ? null : (+pallets || 0) * (per ?? 0) + (+loose || 0));
+/** Lỗi nhập số lượng, "" nếu hợp lệ. per: null = mã chưa có quy cách, undefined = chưa tra ra mã. */
+export function qtyError(pallets: string, loose: string, per: number | null | undefined) {
+  if (![pallets, loose].every(isInt) || !(+pallets || +loose)) return "Nhập số pallet nguyên hoặc số thùng/kiện lẻ (số nguyên, lớn hơn 0)";
+  if (+pallets && per === null) return "Mã này chưa có quy cách xếp pallet, nhập tổng số vào ô Số thùng/kiện lẻ";
+  return "";
+}
+export function QtyFields({ id = "", pallets, loose, per, onPallets, onLoose }: { id?: string; pallets: string; loose: string; per: number | null | undefined; onPallets: (v: string) => void; onLoose: (v: string) => void }) {
+  const ok = isInt(pallets) && isInt(loose), total = ok ? totalQty(pallets, loose, per) : null;
+  const how = !ok ? "Chỉ nhập số nguyên" : per ? `${fmt(+pallets || 0)} pallet × ${fmt(per)} + ${fmt(+loose || 0)} lẻ`
+    : per === null ? "Mã này chưa có quy cách xếp pallet: nhập tổng số vào ô thùng/kiện lẻ." : +pallets ? "Chọn mã hàng để tính theo quy cách pallet" : "";
+  return (<>
+    <div className="two"><div><label className="lb" htmlFor={id + "pallets"}>Số pallet nguyên</label><input id={id + "pallets"} inputMode="numeric" value={pallets} disabled={per === null && !pallets} onChange={(e) => onPallets(e.target.value)} /></div>
+      <div><label className="lb" htmlFor={id + "loose"}>Số thùng/kiện lẻ</label><input id={id + "loose"} inputMode="numeric" value={loose} onChange={(e) => onLoose(e.target.value)} /></div></div>
+    <div className="total" aria-live="polite"><span className="lb">Tổng số lượng</span><output id={id + "total"}>{total === null ? "Chưa tính được" : `${fmt(total)} ${UNIT}`}</output>{how && <span className="m">{how}</span>}</div></>);
+}
 
 /** Tem ghi "MÃ_KHO:Ô" thì theo kho in trên tem; gõ tay không có mã kho thì theo kho đang chọn. */
 export function useTag() {
@@ -52,7 +71,7 @@ export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string
     <div className="m">{WAREHOUSES[l.wh].name} · {ZONE[l.zone]} · {l.depth} vị trí sâu (01 sát lối đi){l.sku ? ` · Ô dành cho ${l.sku} – ${l.skuName}` : ""}</div>
     {l.locked && <p className="msg bad">Ô đang khóa: {l.locked}</p>}</div>);
 }
-export const ItemText = ({ i }: { i: Item }) => <span><b>Sâu {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot} · HSD {dmy(i.exp)}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
+export const ItemText = ({ i }: { i: Item }) => <span><b>Sâu {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot}{i.mfg ? ` · NSX ${dmy(i.mfg)}` : ""}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
 /** Vị trí sâu ghi trong mã đã chọn (ô-NN), 0 nếu chỉ chọn cả ô. */
 export const depthIn = (code: string, lane: string) => (code !== lane && code.startsWith(lane + "-") ? +code.slice(-2) : 0);
 /** Gợi ý vị trí sâu khi nhận hàng: vị trí đã chứa đúng mã + lô, nếu không thì vị trí trống trong cùng nhất (cất từ trong ra). */

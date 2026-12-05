@@ -5,17 +5,17 @@ import { Err } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { useMapChanged, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
-import { depthIn, DepthSelect, isInt, ItemText, LaneHead, loadLane, Suggest, suggestDepth, two, useInitial, useLockWh, useRequestId, useTag, Where, type Item, type LaneItems } from "./common";
+import { depthIn, DepthSelect, ItemText, LaneHead, loadLane, QtyFields, qtyError, Suggest, suggestDepth, two, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type Item, type LaneItems } from "./common";
 type Result = { docNo: string; qty: number | null; to: string; fefo?: { lane: string; lot: string; exp: string } | null };
 /** Chuyển vị trí / châm hàng: quét ô đi → chọn mã/lô → nhập số lượng → quét ô đến → xác nhận. */
 export function Move({ initial }: { initial?: string }) {
   const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
   const [src, setSrc] = useState<LaneItems>(), [item, setItem] = useState<Item>(), [dst, setDst] = useState<LaneItems>(), [depth, setDepth] = useState(1);
-  const [cases, setCases] = useState(""), [loose, setLoose] = useState(""), [all, setAll] = useState(false);
+  const [pallets, setPallets] = useState(""), [loose, setLoose] = useState(""), [all, setAll] = useState(false);
   const [err, setErr] = useState(""), [done, setDone] = useState<Result>(), [busy, setBusy] = useState(false);
   const changed = useMapChanged();
   useLockWh(!!src); useMapMarks(src?.code, dst?.code);
-  function reset() { setSrc(undefined); setItem(undefined); setDst(undefined); setCases(""); setLoose(""); setAll(false); setErr(""); req.clear(); }
+  function reset() { setSrc(undefined); setItem(undefined); setDst(undefined); setPallets(""); setLoose(""); setAll(false); setErr(""); req.clear(); }
   async function openSrc(raw: string) {
     setErr(""); setDone(undefined);
     try {
@@ -40,15 +40,16 @@ export function Move({ initial }: { initial?: string }) {
   }
   useMapPick((t) => (!src || !item ? openSrc(t) : openDst(t)));
   async function send() {
-    if (!all && (![cases, loose].every(isInt) || !(+cases || +loose))) return setErr("Nhập số thùng hoặc số lẻ cần chuyển, hoặc chọn Chuyển hết");
+    const bad = all ? "" : qtyError(pallets, loose, item!.perPallet);
+    if (bad) return setErr(+pallets || +loose ? bad : bad + ", hoặc chọn Chuyển hết");
     setBusy(true); setErr("");
-    const body = { wh: src!.wh, fromBin: item!.bin, sku: item!.sku, lot: item!.lot, toLane: dst!.code, toDepth: depth, cases: all ? 0 : +cases || 0, loose: all ? 0 : +loose || 0, all };
+    const body = { wh: src!.wh, fromBin: item!.bin, sku: item!.sku, lot: item!.lot, toLane: dst!.code, toDepth: depth, pallets: all ? 0 : +pallets || 0, loose: all ? 0 : +loose || 0, all };
     try { const r = await rpc<Result>("stock.move", { ...body, requestId: req.of(body) }); reset(); setDone(r); changed(); }
     catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
   if (!src) return (<>
-    {done && <div className="msg" role="status"><b>Đã chuyển · {done.docNo}</b><br />Đến {done.to}{done.qty !== null ? ` · số lượng ${fmt(done.qty)}` : ""}
+    {done && <div className="msg" role="status"><b>Đã chuyển · {done.docNo}</b><br />Đến {done.to}{done.qty !== null ? ` · số lượng ${fmt(done.qty)} ${UNIT}` : ""}
       {done.fefo && <><br />Lưu ý FEFO: ô {done.fefo.lane} còn lô {done.fefo.lot} hạn sớm hơn ({dmy(done.fefo.exp)}).</>}</div>}
     <LaneScan key="src" wh={wh} label="Quét ô đi (nơi lấy hàng)" onScan={openSrc} /><Err e={err} /></>);
   return (<>
@@ -59,7 +60,7 @@ export function Move({ initial }: { initial?: string }) {
     </> : <>
       <div className="card"><ItemText i={item} /><button className="btn alt wide" style={{ marginTop: 8 }} onClick={() => { setItem(undefined); setDst(undefined); }}>Chọn hàng khác</button></div>
       <div className="card"><label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Chuyển hết số tại vị trí sâu {two(item.depth)}</label>
-        {!all && <div className="two"><div><label className="lb" htmlFor="mcases">Số thùng</label><input id="mcases" inputMode="numeric" value={cases} onChange={(e) => setCases(e.target.value)} /></div><div><label className="lb" htmlFor="mloose">Số lẻ</label><input id="mloose" inputMode="numeric" value={loose} onChange={(e) => setLoose(e.target.value)} /></div></div>}</div>
+        {!all && <QtyFields id="m" pallets={pallets} loose={loose} per={item.perPallet} onPallets={setPallets} onLoose={setLoose} />}</div>
       {!dst ? <><LaneScan key="dst" wh={src.wh} label="Quét ô đến" onScan={openDst} /><Suggest wh={src.wh} sku={item.sku} lot={item.lot} pick={openDst} /></> : <>
         <LaneHead l={dst} title="Ô đến" />
         <Where wh={dst.wh} lane={dst.code} />
