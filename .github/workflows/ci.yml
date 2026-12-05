@@ -23,6 +23,6 @@ jobs:
       - run: npm run db:test
       - run: npm run typecheck
       - run: npm run build
-      - run: pip install playwright && python3 -m playwright install --with-deps chromium
+      - run: pip install playwright openpyxl && python3 -m playwright install --with-deps chromium
       - run: ./scripts/e2e.sh
       - run: npm run cf:build
