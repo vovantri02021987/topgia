@@ -178,3 +178,14 @@ Bổ sung tường bao còn thiếu (ô tô xám không ghi chữ): mép trái, 
 - Quyền: tạo và giao việc (Quản trị, Thủ kho, Tổ trưởng); duyệt và chốt (Quản trị, Thủ kho). Người đếm không tự duyệt.
 - Đếm mù không nhập NSX thì giữ NSX/HSD đang có của đúng mã + lô trong ô (trước đây duyệt phiếu làm mất ngày).
 - Chưa gồm: đóng băng giao dịch toàn kho, kiểm kê cuốn chiếu tự lập danh sách theo ABC.
+
+## Thao tác cập nhật vị trí theo từng bước (05/12/2026)
+
+Mục tiêu: lao động phổ thông làm đúng ngay lần đầu. Không đổi database.
+
+- Đếm hàng 3 bước: quét ô → nhập hàng trong ô → kiểm tra và gửi. Chuyển hàng và Cất hàng mới 4 bước, bước cuối là bảng đọc lại trước khi lưu.
+- Một ô "Tên hàng" cho cả gõ tên, gõ mã, đầu đọc PDA và camera; bỏ ô "Mã hàng" riêng.
+- Vị trí ô khi đếm phải tự chạm chọn (trừ khi tem đã ghi vị trí hoặc ô chỉ có 1 vị trí).
+- Báo ô trống tách khỏi nút gửi và có màn hỏi lại.
+- Ô đến bị khóa, đang chờ duyệt hoặc sai mã hàng cố định bị báo ngay lúc quét (máy chủ vẫn kiểm tra lại khi lưu).
+- Ngày sản xuất, số phiếu giao: mục "không bắt buộc" (ngày sản xuất hiện sẵn nếu mã có hạn dùng theo ngày).
