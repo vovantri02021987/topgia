@@ -12,7 +12,7 @@ Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000.
 | Đăng nhập, đổi mật khẩu một lần, khóa 15 phút khi sai 5 lần | `/login` |
 | Tiến độ chốt tồn đầu kỳ | `/office` |
 | Sơ đồ 2.089 vị trí (335 ô PL/PW) + ô hàng hoàn `QT-HOAN`, gán mã cố định cho ô PL | `/office/map` |
-| Nạp mã hàng và gán ô bằng cách dán từ Excel | `/office/skus` |
+| Nạp mã hàng (kèm quy cách đóng gói) và gán ô bằng cách dán từ Excel | `/office/skus` |
 | Tem QR đầu ô 100 × 50 mm | `/office/labels` |
 | Đếm tồn trên PDA/điện thoại (kiểm đếm mù) | `/mobile/count` |
 | Duyệt phiếu đếm (người đếm không tự duyệt) | `/office/count` |

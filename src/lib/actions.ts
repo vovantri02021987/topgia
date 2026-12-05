@@ -17,7 +17,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "lane.info": act(z.object({ lane: code }), (me, i) => call("fn_lane_info", [me, WH, i.lane])),
   "sku.list": act(z.object({ q, page }), (me, i) => call("fn_sku_list", [me, i.q, i.page])),
   "sku.import": act(z.object({ rows: z.array(z.object({
-    code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/), name: z.string().trim().min(1).max(200), uom: z.string().max(20).optional(),
+    code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/), name: z.string().trim().min(1).max(200), pack_spec: z.string().trim().max(100).optional(), uom: z.string().max(20).optional(),
     units_per_case: z.number().int().min(1).max(100000).optional(), cases_per_pallet: z.number().int().min(1).max(100000).nullish(), shelf_life_days: z.number().int().min(1).max(36500).nullish(),
   })).min(1).max(2000) }), (me, i) => call("fn_sku_import", [me, JSON.stringify(i.rows)])),
   "slot.assign": act(z.object({ rows: z.array(z.object({ lane: code, sku: z.string().max(40).nullable() })).min(1).max(600) }), (me, i) => call("fn_assign_slots", [me, WH, JSON.stringify(i.rows)])),
