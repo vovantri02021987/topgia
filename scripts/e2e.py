@@ -36,8 +36,9 @@ with sync_playwright() as pw:
     login(admin, "qt01", FIRST, NEW)
     # mã hàng
     admin.goto(BASE + "/office/skus")
-    admin.fill("[aria-label='Danh mục mã hàng']", "Mã\tTên\tĐVT\nTG-KG01\tKhăn giấy rút 3 lớp\tGói\t24\t60\t1095\nTG-KT01\tKhẩu trang 4D\tHộp\t50\nMASK-02\tKhẩu trang trẻ em")
+    admin.fill("[aria-label='Danh mục mã hàng']", "Mã SP (gốc)\tTên sản phẩm\tĐVT / quy cách\nTG-KG01\tKhăn giấy rút 3 lớp\tLên chuyền\tGói\t24\t60\t1095\nTG-KT01\tKhẩu trang 4D\t\tHộp\t50\nMASK-02\tKhẩu trang trẻ em")
     admin.click("button:text-is('Nạp')"); expect(admin.locator("[role=status]")).to_contain_text("Đã nạp 3 mã")
+    expect(admin.locator("tr", has_text="TG-KG01")).to_contain_text("Lên chuyền")
     admin.fill("[aria-label='Danh sách gán ô']", "PL-E-01-05\tTG-KG01\nPL-H-03-01\tTG-KG01")
     admin.click("button:text-is('Gán')"); expect(admin.locator("p[role=alert]")).to_contain_text("Không có ô")
     admin.fill("[aria-label='Danh sách gán ô']", "PL-E-01-05\tTG-KG01")
