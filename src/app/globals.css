@@ -14,7 +14,7 @@ button,input,select,textarea{font:inherit;color:var(--ink)}input,select,textarea
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.row.nw{flex-wrap:nowrap}
 .msg{padding:9px 12px;border-radius:8px;margin:8px 0;background:var(--soft)}.msg.bad{background:var(--bad);color:#fff}
 .maprow{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}@media(max-width:950px){.maprow{grid-template-columns:1fr}}
-.map{width:100%;min-width:640px;display:block}.map text{fill:var(--ink)}.c{stroke:var(--mute);stroke-width:.05;cursor:pointer}.c.sel{stroke:var(--ink);stroke-width:.25}
+.map{width:100%;min-width:640px;display:block}.map text{fill:var(--ink)}.map.lg{min-width:900px}.mark{fill:var(--soft);stroke:var(--line);stroke-width:.1}.wall{fill:var(--line)}.map .mt{fill:var(--mute)}.c{stroke:var(--mute);stroke-width:.05;cursor:pointer}.c.sel{stroke:var(--ink);stroke-width:.25}
 .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;border:1px solid var(--line)}
 .login{max-width:360px;margin:10vh auto;padding:0 16px}.login input,.login .btn{width:100%;margin-bottom:10px;padding:12px}
 .pda{max-width:440px;margin:auto;padding:12px}.pda input,.pda select{width:100%;padding:12px;font-size:16px}.pda .btn{padding:14px;font-size:16px}.wide{width:100%;margin-bottom:8px}

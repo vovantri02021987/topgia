@@ -1,18 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fmt, rpc } from "@/components/api";
 import { Scanner } from "@/components/Scanner";
 import { Err } from "@/components/ui";
-type Info = { code: string; zone: string; depth: number; sku: string | null; skuName: string | null; pending: boolean };
+import { useWh } from "@/components/Wh";
+import { asWh, WAREHOUSES, type Wh } from "@/lib/const";
+type Info = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; pending: boolean };
 type Line = { depth: number; sku: string; lot: string; mfg: string; exp: string; cases: string; loose: string };
 const empty = (sku: string): Line => ({ depth: 1, sku, lot: "", mfg: "", exp: "", cases: "", loose: "" });
 const newId = () => crypto.randomUUID();
 export default function Count() {
+  const { wh, setWh, lock } = useWh();
   const [info, setInfo] = useState<Info>(), [lines, setLines] = useState<Line[]>([]), [f, setF] = useState<Line>(empty("")), [reqId, setReqId] = useState("");
   const [err, setErr] = useState(""), [done, setDone] = useState(""), [busy, setBusy] = useState(false);
-  async function open(code: string) {
+  useEffect(() => { lock(!!info); return () => lock(false); }, [info, lock]);
+  async function open(raw: string) {
     setErr(""); setDone("");
-    try { const i = await rpc<Info>("lane.info", { lane: code }); setInfo(i); setLines([]); setF(empty(i.sku ?? "")); setReqId(newId()); }
+    // Tem ghi "MÃ_KHO:Ô" thì theo kho in trên tem; gõ tay không có mã kho thì theo kho đang chọn.
+    const m = raw.match(/^([^:]+):(.*)$/), w = m ? asWh(m[1]) : wh, code = m ? m[2] : raw;
+    if (m && w !== m[1]) return setErr(`Tem của kho ${m[1]} chưa được khai báo`);
+    try { const i = await rpc<Omit<Info, "wh">>("lane.info", { wh: w, lane: code }); if (w !== wh) setWh(w); setInfo({ ...i, wh: w }); setLines([]); setF(empty(i.sku ?? "")); setReqId(newId()); }
     catch (e) { setErr((e as Error).message); }
   }
   const touch = () => setReqId(newId()); // nội dung phiếu đổi thì dùng mã yêu cầu mới; bấm gửi lại giữ mã cũ
@@ -31,7 +38,7 @@ export default function Count() {
     if (!lines.length && !confirm(`Xác nhận ô ${info!.code} KHÔNG có hàng?`)) return;
     setBusy(true); setErr("");
     try {
-      const r = await rpc("count.submit", { lane: info!.code, requestId: reqId, lines: lines.map((l) => ({ depth: l.depth, sku: l.sku, lot: l.lot, mfg: l.mfg || null, exp: l.exp, cases: +l.cases || 0, loose: +l.loose || 0 })) });
+      const r = await rpc("count.submit", { wh: info!.wh, lane: info!.code, requestId: reqId, lines: lines.map((l) => ({ depth: l.depth, sku: l.sku, lot: l.lot, mfg: l.mfg || null, exp: l.exp, cases: +l.cases || 0, loose: +l.loose || 0 })) });
       setDone(`Đã gửi ${r.docNo} cho ô ${info!.code}. Chờ thủ kho duyệt.`); setInfo(undefined);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -39,7 +46,7 @@ export default function Count() {
   const set = (k: keyof Line) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<Scanner label="Quét tem ô cần đếm" onScan={open} /><Err e={err} /></>);
   return (<>
-    <div className="card"><div className="n">{info.code}</div><div className="m">{info.depth} vị trí sâu (01 sát lối đi){info.sku ? ` · Ô dành cho ${info.sku} – ${info.skuName}` : ""}</div></div>
+    <div className="card"><div className="n">{info.code}</div><div className="m">{WAREHOUSES[info.wh].name} · {info.depth} vị trí sâu (01 sát lối đi){info.sku ? ` · Ô dành cho ${info.sku} – ${info.skuName}` : ""}</div></div>
     {info.pending ? <p className="msg bad">Ô này đang có phiếu chờ duyệt, chưa đếm lại được.</p> : <>
       <div className="card">
         <label className="lb" htmlFor="depth">Vị trí sâu</label><select id="depth" value={f.depth} onChange={(e) => setF({ ...f, depth: +e.target.value })}>{Array.from({ length: info.depth }, (_, i) => <option key={i} value={i + 1}>{String(i + 1).padStart(2, "0")}</option>)}</select>

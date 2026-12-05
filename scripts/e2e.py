@@ -64,7 +64,7 @@ with sync_playwright() as pw:
     scan_again = "PL-E-01-05"; staff.wait_for_timeout(1600); scan(scan_again)
     expect(staff.get_by_text("Ô này đang có phiếu chờ duyệt")).to_be_visible()
     # quyền: nhân viên kho không xem tài khoản / tồn
-    r = staff.evaluate("""async()=>{const f=async a=>{const r=await fetch('/api/rpc/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:''})});return [r.status,(await r.json()).error]};return [await f('stock.list'),await f('user.list')]}""")
+    r = staff.evaluate("""async()=>{const f=async a=>{const r=await fetch('/api/rpc/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'',wh:'8000'})});return [r.status,(await r.json()).error]};return [await f('stock.list'),await f('user.list')]}""")
     assert all(s == 400 and "quyền" in m for s, m in r), r
     # chặn gửi chéo trang và truy cập không đăng nhập
     for origin, want in (("https://evil.example", 403), (BASE, 401)):
@@ -90,6 +90,32 @@ with sync_playwright() as pw:
     keeper.pdf(path=f"{SHOTS}/labels.pdf", prefer_css_page_size=True)
     keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/183", exact=True)).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/overview.png")
     admin.goto(BASE + "/office/audit"); expect(admin.locator("tbody")).to_contain_text("COUNT_APPROVE")
+    # kho 6000 (SG2): đổi kho trên máy tính
+    keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "6000")
+    expect(keeper.get_by_role("heading", name="Sơ đồ Kho 6000 (SG2)")).to_be_visible(); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(3296)
+    keeper.locator("rect[data-lane='PL-A-01-01']").first.click()
+    keeper.fill("aside input", "TG-KG01"); keeper.click("aside button:text-is('Lưu')"); expect(keeper.locator("aside [class=msg]")).to_contain_text("Đã lưu")
+    keeper.screenshot(path=f"{SHOTS}/map-sg2.png", full_page=True)
+    keeper.goto(BASE + "/office/stock"); expect(keeper.get_by_role("heading", name="Tồn kho theo vị trí · Kho 6000 (SG2)")).to_be_visible()
+    expect(keeper.get_by_text("Chưa có tồn")).to_be_visible()
+    keeper.goto(BASE + "/office/labels"); keeper.select_option("[aria-label='Dãy']", "PL-A-02"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label svg")).to_have_count(20)
+    expect(keeper.locator(".label").first).to_contain_text("Kho 6000 (SG2)")
+    # PDA đang ở kho 8000, quét tem 6000 thì chuyển kho theo tem
+    assert staff.input_value("[aria-label='Kho']") == "8000"
+    staff.click("text=Quét ô khác"); staff.wait_for_timeout(1600)
+    scan("4000:PL-A-01-01"); expect(staff.locator("p[role=alert]")).to_contain_text("chưa được khai báo")
+    scan("6000:PL-A-01-01"); expect(staff.get_by_text("PL-A-01-01", exact=True)).to_be_visible()
+    assert staff.input_value("[aria-label='Kho']") == "6000" and staff.is_disabled("[aria-label='Kho']")
+    staff.fill("#lot", "sg-01"); staff.fill("#exp", "2029-06-01"); staff.fill("#cases", "2"); staff.click("text=+ Thêm dòng")
+    staff.screenshot(path=f"{SHOTS}/pda-sg2.png", full_page=True)
+    staff.locator("button", has_text="Gửi phiếu").click(); expect(staff.locator("[role=status]")).to_contain_text("Đã gửi KD-")
+    expect(staff.locator("[aria-label='Kho']")).to_be_enabled()
+    keeper.goto(BASE + "/office/count"); expect(keeper.locator("[data-doc]")).to_have_count(1); expect(keeper.locator("[data-doc]")).to_contain_text("PL-A-01-01")
+    keeper.click("button:text-is('Duyệt')"); expect(keeper.locator("[role=status]")).to_contain_text("Đã duyệt")
+    keeper.goto(BASE + "/office/stock"); expect(keeper.locator("tbody tr")).to_have_count(1); expect(keeper.locator("tbody")).to_contain_text("SG-01")
+    keeper.select_option("[aria-label='Kho']", "8000"); expect(keeper.locator("tbody")).to_contain_text("L261201"); expect(keeper.locator("tbody")).not_to_contain_text("SG-01")
+    keeper.select_option("[aria-label='Kho']", "6000"); keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/173", exact=True)).to_be_visible()
+    keeper.screenshot(path=f"{SHOTS}/overview-sg2.png")
     # khóa tài khoản -> phiên đang mở mất hiệu lực
     admin.goto(BASE + "/office/users"); admin.locator("tr", has_text="NV01").locator("button").click()
     admin.uncheck("text=Đang dùng >> input"); admin.click("text=Cập nhật"); expect(admin.locator("tr", has_text="NV01")).to_contain_text("Đã khóa")

@@ -1,5 +1,7 @@
 import { requireUser } from "@/lib/auth";
-import { ROLES } from "@/lib/const";
+import { cookies } from "next/headers";
+import { asWh, ROLES } from "@/lib/const";
+import { WhProvider, WhScope, WhSelect } from "@/components/Wh";
 import { Nav } from "@/components/Nav";
 import { Logout } from "@/components/ui";
 export const dynamic = "force-dynamic";
@@ -10,9 +12,10 @@ const MENU: [string, string, string][] = [
 ];
 export default async function Office({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  return (<>
-    <header><b>Topgia WMS · Kho 8000</b><Nav items={MENU.filter((m) => u.perms.includes(m[2])).map((m) => [m[0], m[1]])} />
+  const wh = asWh((await cookies()).get("wh")?.value);
+  return (<WhProvider initial={wh}>
+    <header><div className="row" style={{ margin: 0 }}><b>Topgia WMS</b><WhSelect /></div><Nav items={MENU.filter((m) => u.perms.includes(m[2])).map((m) => [m[0], m[1]])} />
       <div className="row" style={{ margin: 0 }}><span className="m">{u.name} · {ROLES[u.role]}</span><Logout /></div></header>
-    <main>{children}</main>
-  </>);
+    <main><WhScope>{children}</WhScope></main>
+  </WhProvider>);
 }

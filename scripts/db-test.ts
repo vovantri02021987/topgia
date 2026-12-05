@@ -12,7 +12,7 @@ async function fails(fn: string, args: unknown[], re: RegExp) {
 }
 const user = async (code: string, role: string) => (await q("insert into users(emp_code,name,role,password_hash,must_change) values ($1,$1,$2,'x',false) returning id", [code, role]))[0].id as number;
 try {
-  const [c0] = await q("select (select count(*) from lanes where zone in ('PL','PW'))::int lanes, (select count(*) from bins b join lanes l on l.wh=b.wh and l.code=b.lane_code where zone='PL')::int pl, (select count(*) from bins b join lanes l on l.wh=b.wh and l.code=b.lane_code where zone='PW')::int pw, (select count(*) from bins where near_pillar)::int pillar, (select count(*) from lanes where rack='PL-H-03')::int h3");
+  const [c0] = await q("select (select count(*) from lanes where wh='8000' and zone in ('PL','PW'))::int lanes, (select count(*) from bins b join lanes l on l.wh=b.wh and l.code=b.lane_code where l.wh='8000' and zone='PL')::int pl, (select count(*) from bins b join lanes l on l.wh=b.wh and l.code=b.lane_code where l.wh='8000' and zone='PW')::int pw, (select count(*) from bins where wh='8000' and near_pillar)::int pillar, (select count(*) from lanes where wh='8000' and rack='PL-H-03')::int h3");
   assert.deepEqual(c0, { lanes: 335, pl: 549, pw: 1540, pillar: 44, h3: 0 }); n++;
   const admin = await user("T-ADMIN", "ADMIN"), keeper = await user("T-KEEP", "KEEPER"), staff = await user("T-STAFF", "STAFF");
   const j = JSON.stringify;
@@ -70,6 +70,22 @@ try {
   await fails("fn_user_save", [admin, "T-ADMIN", "x", "STAFF", true, null], /chính mình/);
   await c.query("savepoint s"); await assert.rejects(c.query("delete from stock_movements"), /không được sửa/); await c.query("rollback to savepoint s"); n++;
   await call("fn_count_list", [keeper, "8000", "SUBMITTED", 1]); await call("fn_overview", [staff, "8000"]); await call("fn_labels", [admin, "8000", "PL-E-01"]); await call("fn_audit_list", [admin, 1]); await call("fn_lane_stock", [keeper, "8000", "PL-E-01-05"]); await call("fn_user_list", [admin]); await call("fn_sku_list", [staff, "", 1]);
+  // kho 6000 (SG2): đủ vị trí theo file layout và tách biệt với kho 8000
+  const [s2] = await q("select count(*)::int lanes, sum(depth) filter (where zone='PL')::int pl, sum(depth) filter (where zone='PW')::int pw, count(distinct rack)::int racks from lanes where wh='6000'");
+  assert.deepEqual(s2, { lanes: 459, pl: 524, pw: 2772, racks: 21 }); n++;
+  assert.equal((await q("select count(*)::int c from bins where wh='6000'"))[0].c, 3296); n++;
+  const depth = async (rack: string) => (await q("select count(*)::int l, sum(depth)::int b from lanes where wh='6000' and rack=$1", [rack]))[0];
+  assert.deepEqual([await depth("PW-A-03"), await depth("PW-B-02"), await depth("PL-B-01")], [{ l: 42, b: 252 }, { l: 44, b: 644 }, { l: 18, b: 54 }]); n++;
+  await fails("fn_assign_slots", [admin, "6000", j([{ lane: "PL-E-01-05", sku: "T-A" }])], /Không có ô/);
+  await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PL-A-01-01", sku: "T-A" }])], /Không có ô/);
+  await call("fn_assign_slots", [admin, "6000", j([{ lane: "PL-A-01-01", sku: "T-A" }])]);
+  const s = await call("fn_count_submit", [staff, "6000", "PL-A-01-01", j([L({ depth: 2 })]), randomUUID()]);
+  await call("fn_count_decide", [keeper, s.id, true, null]);
+  assert.deepEqual([(await call("fn_stock_list", [keeper, "6000", "", 1, 10])).qty, (await call("fn_stock_list", [keeper, "8000", "", 1, 10])).qty], [51, 0], "tồn hai kho tách biệt"); n++;
+  assert.equal((await call("fn_count_list", [keeper, "8000", "APPROVED", 1])).rows.some((r: { lane: string }) => r.lane === "PL-A-01-01"), false); n++;
+  assert.equal((await q("select data->>'wh' w from audit_logs where action='SLOT_ASSIGN' order by id desc limit 1"))[0].w, "6000"); n++;
+  assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
+  assert.equal((await call("fn_labels", [admin, "6000", "PL-A-02"])).length, 20); n++;
   for (let i = 0; i < 5; i++) await call("fn_login_result", [staff, false]);
   assert.equal((await call("fn_login_lookup", ["t-staff"])).locked, true); n++;
   console.log(`ĐẠT ${n} kiểm tra`);
