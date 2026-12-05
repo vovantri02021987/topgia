@@ -6,8 +6,8 @@ export const WAREHOUSES = {
     name: "Kho 8000", viewBox: "0 10 66 59", marks: [] as typeof SG2_MARKS, sample: "PL-E-01-05",
     racks: [...racks("PL-E", [1, 2, 3, 4, 5, 6]), ...racks("PL-F", [1, 2]), ...racks("PL-G", [1, 2]), ...racks("PL-H", [1, 2, 4, 5, 6]), ...racks("PW-D", [1, 2, 3]), ...racks("PW-E", [1, 2, 3, 4, 5]), "PW-F-01", "PW-G-01", "QT"],
   },
-  SG2: {
-    name: "Kho SG2", viewBox: "0 1 114 83", marks: SG2_MARKS, sample: "PL-A-01-01",
+  "6000": {
+    name: "Kho 6000 (SG2)", viewBox: "0 1 114 83", marks: SG2_MARKS, sample: "PL-A-01-01",
     racks: [...racks("PL-A", [1, 2, 3, 4, 5, 6]), "PL-B-01", ...racks("PL-C", [1, 2]), ...racks("PL-D", [1, 2]), ...racks("PW-A", [1, 2, 3, 4, 5]), ...racks("PW-B", [1, 2]), ...racks("PW-C", [1, 2, 3])],
   },
 };
