@@ -80,6 +80,7 @@ try {
   const [s2] = await q("select count(*)::int lanes, sum(depth) filter (where zone='PL')::int pl, sum(depth) filter (where zone='PW')::int pw, count(distinct rack)::int racks from lanes where wh='6000'");
   assert.deepEqual(s2, { lanes: 459, pl: 524, pw: 2772, racks: 21 }); n++;
   assert.equal((await q("select count(*)::int c from bins where wh='6000'"))[0].c, 3296); n++;
+  assert.equal((await q("select name from warehouses where code='6000'"))[0].name, 'Kho SG 2'); n++;
   const depth = async (rack: string) => (await q("select count(*)::int l, sum(depth)::int b from lanes where wh='6000' and rack=$1", [rack]))[0];
   assert.deepEqual([await depth("PW-A-03"), await depth("PW-B-02"), await depth("PL-B-01")], [{ l: 42, b: 252 }, { l: 44, b: 644 }, { l: 18, b: 54 }]); n++;
   await fails("fn_assign_slots", [admin, "6000", j([{ lane: "PL-E-01-05", sku: "T-A" }])], /Không có ô/);

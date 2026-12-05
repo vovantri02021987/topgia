@@ -9,7 +9,7 @@ export const WAREHOUSES = {
     racks: [...racks("PL-E", [1, 2, 3, 4, 5, 6]), ...racks("PL-F", [1, 2]), ...racks("PL-G", [1, 2]), ...racks("PL-H", [1, 2, 4, 5, 6]), ...racks("PW-D", [1, 2, 3]), ...racks("PW-E", [1, 2, 3, 4, 5]), "PW-F-01", "PW-G-01", "QT"],
   },
   "6000": {
-    name: "Kho 6000 (SG2)", viewBox: "0 1 114 85", marks: SG2_MARKS, arrows: [] as Arrow[], widths: [] as [string, number, number][], returnLane: "", sample: "PL-A-01-01",
+    name: "Kho SG 2", viewBox: "0 1 114 85", marks: SG2_MARKS, arrows: [] as Arrow[], widths: [] as [string, number, number][], returnLane: "", sample: "PL-A-01-01",
     racks: [...racks("PL-A", [1, 2, 3, 4, 5, 6]), "PL-B-01", ...racks("PL-C", [1, 2]), ...racks("PL-D", [1, 2]), ...racks("PW-A", [1, 2, 3, 4, 5]), ...racks("PW-B", [1, 2]), ...racks("PW-C", [1, 2, 3])],
   },
 };

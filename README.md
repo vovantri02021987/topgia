@@ -1,6 +1,6 @@
 # Topgia WMS
 
-Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000 và kho 6000/SG2 (chọn kho ở đầu trang).
+Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000 và Kho SG 2 (mã 6000) (chọn kho ở đầu trang).
 
 - Thiết kế và lộ trình: [docs/THIET-KE.md](docs/THIET-KE.md)
 - Kế hoạch giai đoạn 1: [docs/superpowers/plans/2026-12-04-giai-doan-1.md](docs/superpowers/plans/2026-12-04-giai-doan-1.md)
@@ -11,7 +11,7 @@ Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000 
 |---|---|
 | Đăng nhập, đổi mật khẩu một lần, khóa 15 phút khi sai 5 lần | `/login` |
 | Tiến độ chốt tồn đầu kỳ | `/office` |
-| Sơ đồ kho 8000: 2.089 vị trí (335 ô PL/PW) + ô hàng hoàn `QT-HOAN`. Kho 6000 (SG2): 3.296 vị trí (459 ô, 21 dãy). Gán mã cố định cho ô PL | `/office/map` |
+| Sơ đồ kho 8000: 2.089 vị trí (335 ô PL/PW) + ô hàng hoàn `QT-HOAN`. Kho SG 2 (mã 6000): 3.296 vị trí (459 ô, 21 dãy). Gán mã cố định cho ô PL | `/office/map` |
 | Mặt bằng trên sơ đồ: tường, cửa (ra vào / nhận hàng / xuất), lối đi, khu đóng hàng - xuất OB, băng chuyền, cột; thu phóng; PDA có bản đồ nhỏ chỉ vị trí ô đang đếm. Tường bao kho 8000 suy ra từ ranh sơ đồ | `/office/map`, `/mobile/count` |
 | Nạp mã hàng (kèm quy cách đóng gói) và gán ô bằng cách dán từ Excel | `/office/skus` |
 | Tem QR đầu ô 100 × 50 mm | `/office/labels` |

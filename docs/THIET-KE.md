@@ -163,3 +163,7 @@ Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/
 ## Giao diện Sáng/Tối (05/12/2026)
 
 Giao diện chọn theo `data-theme` trên `<html>`, đặt bằng script trong `<head>` (`src/lib/theme.ts`) trước khi vẽ trang. Nút ở `src/components/Theme.tsx`, lưu `localStorage.theme`. Biến màu tối trong `@media screen` nên bản in luôn sáng. Không đổi database.
+
+## Lối đi và tên Kho SG 2 (05/12/2026)
+
+Tên hiển thị "Kho SG 2", mã kho vẫn là 6000 (db/009). Thêm lối đi theo vùng anh Trí khoanh (src/lib/sg2-marks.ts): cột x 8–10; ngang giữa PW-A-02 và PW-A-05; dọc giữa PW-B-01 và PW-B-02; ngang giữa PL-A-05/06 và PL-A-03/04; dọc giữa hai nửa khu PL-A; giữa PL-C-02 và PL-D-01; giữa PL-D-02 và PW-C-01. Không vị trí lưu trữ nào bị ảnh hưởng.
