@@ -159,3 +159,7 @@ Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/
 - Số tồn tính bằng thùng/kiện (db/008). `units_per_case` không còn dùng để tính tồn.
 - Mã chưa có quy cách xếp pallet: khóa ô pallet, chỉ nhập thùng/kiện lẻ. Nạp quy cách ở cột "Quy cách xếp pallet" khi nạp danh mục.
 - Ẩn ô Hạn sử dụng, không bắt buộc. Nếu có NSX và mã có khai hạn dùng (ngày) thì hệ thống tự suy ra; không có thì để trống (không xếp FEFO, không cảnh báo cận date cho dòng đó).
+
+## Giao diện Sáng/Tối (05/12/2026)
+
+Giao diện chọn theo `data-theme` trên `<html>`, đặt bằng script trong `<head>` (`src/lib/theme.ts`) trước khi vẽ trang. Nút ở `src/components/Theme.tsx`, lưu `localStorage.theme`. Biến màu tối trong `@media screen` nên bản in luôn sáng. Không đổi database.

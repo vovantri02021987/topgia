@@ -240,6 +240,39 @@ with sync_playwright() as pw:
     # khóa tài khoản -> phiên đang mở mất hiệu lực
     keeper.emulate_media(color_scheme="dark"); keeper.goto(BASE + "/office/map"); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(3296); keeper.screenshot(path=f"{SHOTS}/map-sg2-dark.png", full_page=True); keeper.emulate_media(color_scheme="light")
     anon = page_for(b, viewport={"width": 390, "height": 760}); anon.goto(BASE + "/login"); anon.screenshot(path=f"{SHOTS}/login.png")
+    # nút Sáng/Tối ở góc trên bên phải: đổi màu, nhớ lựa chọn, không đè lên nội dung header
+    bg = "getComputedStyle(document.body).backgroundColor"
+    LIGHT, DARK = "rgb(245, 241, 234)", "rgb(28, 25, 23)"
+    def toggle_ok(p):
+        btn = p.locator("button.theme"); expect(btn).to_be_visible()
+        r = btn.bounding_box(); w = p.evaluate("document.documentElement.clientWidth")
+        assert r["y"] < 20 and w - (r["x"] + r["width"]) < 20 and r["height"] >= 44, r
+        hit = p.evaluate("""() => { const t = document.querySelector('button.theme').getBoundingClientRect();
+          return [...document.querySelectorAll('header a, header button, header select, header span, .login input, .login .hero')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top }).map(e => e.outerHTML.slice(0, 80)) }""")
+        assert not hit, hit
+        assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang"
+    admin.goto(BASE + "/office/map"); expect(admin.locator("svg.map")).to_be_visible(); toggle_ok(admin)
+    assert admin.evaluate(bg) == LIGHT
+    admin.screenshot(path=f"{SHOTS}/theme-office-light.png")
+    admin.click("button.theme"); assert admin.evaluate(bg) == DARK
+    assert admin.evaluate("[...document.querySelectorAll('meta[name=theme-color]')].every(m => m.content === '#2A2623')")
+    admin.screenshot(path=f"{SHOTS}/theme-office-dark.png")
+    admin.emulate_media(media="print"); assert admin.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()") == "#2a2623"; admin.emulate_media(media="screen")
+    admin.reload(); expect(admin.locator("svg.map")).to_be_visible(); assert admin.evaluate(bg) == DARK
+    admin.locator("header nav a", has_text="Mã hàng").click(); admin.wait_for_url("**/office/skus"); assert admin.evaluate(bg) == DARK
+    for width in (1024, 760):
+        admin.set_viewport_size({"width": width, "height": 800}); toggle_ok(admin)
+    admin.set_viewport_size({"width": 1366, "height": 850})
+    admin.click("button.theme"); assert admin.evaluate(bg) == LIGHT
+    # chưa bấm nút thì theo máy; đã bấm thì lựa chọn thắng cài đặt máy
+    sys_p = page_for(b, viewport={"width": 360, "height": 640}, is_mobile=True, has_touch=True, color_scheme="dark")
+    sys_p.goto(BASE + "/login"); assert sys_p.evaluate(bg) == DARK; toggle_ok(sys_p)
+    sys_p.emulate_media(color_scheme="light"); sys_p.wait_for_function(f"{bg} === '{LIGHT}'")
+    sys_p.click("button.theme"); sys_p.reload(); assert sys_p.evaluate(bg) == DARK; sys_p.screenshot(path=f"{SHOTS}/theme-login-dark.png")
+    for width in (390, 360):
+        staff.set_viewport_size({"width": width, "height": 760}); staff.goto(BASE + "/mobile/receive"); expect(staff.locator("#scan")).to_be_visible(); toggle_ok(staff)
+        staff.screenshot(path=f"{SHOTS}/theme-pda-light-{width}.png")
+        staff.click("button.theme"); assert staff.evaluate(bg) == DARK; staff.screenshot(path=f"{SHOTS}/theme-pda-dark-{width}.png"); staff.click("button.theme")
     admin.goto(BASE + "/office/users"); admin.locator("tr", has_text="NV01").locator("button").click()
     admin.uncheck("text=Đang dùng >> input"); admin.click("button:text-is('Cập nhật')"); expect(admin.locator("tr", has_text="NV01")).to_contain_text("Đã khóa")
     staff.goto(BASE + "/mobile/count"); staff.wait_for_url("**/login")
