@@ -207,6 +207,71 @@ try {
   assert.equal((await call("fn_stock_list", [keeper, "8000", "P1", 1, 10])).rows[0].days, null); n++;
   assert.deepEqual([(await call("fn_sku_search", [staff, "T-A"])).rows[0].perPallet, (await call("fn_sku_get", [staff, "T-N"])).perPallet], [24, null]); n++;
   assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
+  // đợt kiểm kê: tạo theo dãy, giao việc, đếm mù, đếm lại, duyệt ô khớp, chốt
+  {
+    const lead2 = await user("T-LEAD2", "LEAD"), staff2 = await user("T-STAFF2", "STAFF");
+    await fails("fn_stocktake_create", [staff, "8000", "x", j(["PL-G-01"])], /không có quyền/);
+    await fails("fn_stocktake_create", [keeper, "8000", "x", j([])], /ít nhất một dãy/);
+    await fails("fn_stocktake_create", [keeper, "8000", " ", j(["PL-G-01"])], /tên đợt/);
+    await fails("fn_stocktake_create", [keeper, "8000", "x", j(["KHONG"])], /không có ô/);
+    const lanes = (await q("select code from lanes where wh='8000' and rack='PL-G-01' order by code")).map((r) => r.code as string);
+    const [l1, l2, l3, l4] = lanes;
+    // tồn có sẵn ở l1 (có NSX) và l2, đếm trước khi vào đợt
+    for (const lane of [l1, l2]) {
+      const p = await call("fn_count_submit", [staff, "8000", lane, j([{ depth: 1, sku: "T-A", lot: "KK", mfg: "2026-01-10", pallets: 1, loose: 0 }]), randomUUID()]);
+      await fails("fn_stocktake_create", [keeper, "8000", "x", j(["PL-G-01"])], /đang chờ/);
+      await call("fn_count_decide", [keeper, p.id, true, null]);
+    }
+    const st = await call("fn_stocktake_create", [lead2, "8000", "Đợt thử", j(["pl-g-01"])]);
+    assert.equal(st.lanes, lanes.length); assert.match(st.docNo, /^KK-/); n++;
+    await fails("fn_stocktake_create", [keeper, "8000", "trùng", j(["PL-G-01"])], /chưa chốt/);
+    await fails("fn_stocktake_assign", [staff, st.id, j([l1]), staff], /không có quyền/);
+    await fails("fn_stocktake_assign", [keeper, st.id, j(["PL-E-01-05"]), staff], /ít nhất một ô/);
+    await call("fn_stocktake_assign", [keeper, st.id, j([l1, l2]), staff]);
+    const mineTasks = await call("fn_stocktake_tasks", [staff, "8000"]);
+    assert.deepEqual([mineTasks.total, mineTasks.mine, mineTasks.rows[0].lane, "system" in mineTasks.rows[0]], [lanes.length, 2, l1, false]); n++;
+    assert.equal((await call("fn_stocktake_tasks", [staff2, "8000"])).total, lanes.length - 2); n++;
+    const blind = (lane: string, u: number, lines: object[]) => [u, "8000", lane, j(lines), randomUUID()];
+    const same = { depth: 1, sku: "T-A", lot: "kk", pallets: 1, loose: 0 };
+    await fails("fn_count_submit", blind(l1, staff2, [same]), /đã giao cho/);
+    await fails("fn_count_submit", [lead2, "8000", l1, j([same]), randomUUID(), null, "EDIT"], /đếm mù/);
+    const k1 = await call("fn_count_submit", blind(l1, staff, [same]));
+    const k2 = await call("fn_count_submit", blind(l2, staff, [{ ...same, pallets: 0, loose: 20 }]));
+    await call("fn_count_submit", blind(l3, staff2, [])); // ô trống, chưa từng có tồn = đầu kỳ
+    let d = await call("fn_stocktake_get", [keeper, st.id]);
+    const at = (lane: string) => d.lanes.find((x: { lane: string }) => x.lane === lane);
+    assert.deepEqual([at(l1).state, at(l1).diff, at(l2).diff, at(l3).opening, at(l4).state], ["PENDING", false, true, true, "TODO"]); n++;
+    assert.deepEqual(at(l2).lines.map((x: { system: number; count: number }) => [x.system, x.count]), [[24, 20]]); n++;
+    await fails("fn_stocktake_get", [staff, st.id], /không có quyền/);
+    await fails("fn_stocktake_close", [keeper, st.id, "x"], /chờ duyệt/);
+    // yêu cầu đếm lại ô lệch
+    await call("fn_count_decide", [keeper, k2.id, false, "đếm lại lớp trong"]);
+    const re = await call("fn_stocktake_tasks", [staff, "8000"]);
+    assert.deepEqual([re.rows[0].lane, re.rows[0].recount, re.rows[0].note], [l2, true, "đếm lại lớp trong"]); n++;
+    await fails("fn_stocktake_approve_matched", [lead2, st.id], /không có quyền/);
+    assert.deepEqual(await call("fn_stocktake_approve_matched", [keeper, st.id]), { approved: 2, own: 0 }); n++;
+    assert.equal((await q("select to_char(mfg_date,'YYYY-MM-DD') m from stock s join bins b on b.wh=s.wh and b.code=s.bin_code where b.wh='8000' and b.lane_code=$1", [l1]))[0].m, "2026-01-10", "đếm mù không nhập NSX thì không mất NSX cũ"); n++;
+    const k3 = await call("fn_count_submit", blind(l2, staff, [{ ...same, pallets: 0, loose: 22 }]));
+    const own = await call("fn_count_submit", blind(l4, keeper, []));
+    assert.deepEqual(await call("fn_stocktake_approve_matched", [keeper, st.id]), { approved: 0, own: 1 }); n++;
+    await call("fn_count_decide", [admin, own.id, true, null]);
+    await call("fn_count_decide", [keeper, k3.id, true, null]);
+    d = await call("fn_stocktake_get", [keeper, st.id]);
+    assert.deepEqual([at(l2).rounds, at(l2).state, d.sum.done, d.sum.checked, d.sum.matched, d.sum.diff, d.sum.opening], [2, "DONE", 4, 2, 1, 1, 2]); n++;
+    assert.deepEqual(at(l2).lines.map((x: { system: number; count: number }) => [x.system, x.count]), [[24, 22]], "giữ được tồn hệ thống trước khi duyệt"); n++;
+    assert.equal(at(l1).countId, k1.id); n++;
+    await fails("fn_stocktake_close", [keeper, st.id, " "], /ghi lý do/);
+    assert.equal((await call("fn_stocktake_close", [keeper, st.id, "thử"])).left, lanes.length - 4); n++;
+    await fails("fn_stocktake_assign", [keeper, st.id, j([l1]), null], /đã chốt/);
+    await fails("fn_stocktake_close", [keeper, st.id, "x"], /đã chốt/);
+    // chốt rồi thì ô đếm bình thường trở lại, không gắn vào đợt cũ
+    const after = await call("fn_count_submit", blind(l1, staff2, [same]));
+    assert.equal((await q("select stocktake_id s from lane_counts where id=$1", [after.id]))[0].s, null); n++;
+    await call("fn_count_decide", [keeper, after.id, false, "dọn"]);
+    assert.equal((await call("fn_stocktake_list", [keeper, "8000"])).rows[0].status, "CLOSED"); n++;
+    assert.equal((await call("fn_stocktake_list", [keeper, "6000"])).rows.length, 0); n++;
+    assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
+  }
   for (let i = 0; i < 5; i++) await call("fn_login_result", [staff, false]);
   assert.equal((await call("fn_login_lookup", ["t-staff"])).locked, true); n++;
   console.log(`ĐẠT ${n} kiểm tra`);

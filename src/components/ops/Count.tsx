@@ -4,9 +4,10 @@ import { fmt, rpc } from "@/components/api";
 import { Err } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import type { Wh } from "@/lib/const";
-import { useMapChanged, useMapDirty, useMapMarks, useMapPick } from "./host";
+import { useHost, useMapChanged, useMapDirty, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
 import { SkuName, useSkuName } from "./SkuName";
+import { Tasks } from "./Tasks";
 import { depthIn, LaneHead, loadLane, QtyFields, qtyError, totalQty, two, UNIT, useInitial, useLockWh, useRequestId, useTag, Where } from "./common";
 type Info = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; rev: number; canEdit: boolean };
 type Line = { depth: number; name?: string; perPallet?: number | null; sku: string; lot: string; mfg: string; exp: string | null; pallets: string; loose: string };
@@ -16,7 +17,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
   const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
   const [info, setInfo] = useState<Info>(), [lines, setLines] = useState<Line[]>([]), [f, setF] = useState<Line>(empty("")), [kind, setKind] = useState<"COUNT" | "EDIT">("COUNT");
   const [err, setErr] = useState(""), [done, setDone] = useState(""), [busy, setBusy] = useState(false);
-  const changed = useMapChanged(), product = useSkuName(f.sku);
+  const host = useHost(), changed = useMapChanged(), product = useSkuName(f.sku);
   useLockWh(!!info); useMapMarks(info?.code); useMapDirty(lines.length > 0);
   async function current(i: Info) {
     const l = await loadLane(i.wh, i.code);
@@ -63,7 +64,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
   }
   // Đổi mã / lô / NSX thì bỏ hạn dùng đã nạp kèm dòng cũ.
   const set = (k: "sku" | "lot" | "mfg") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value, exp: null });
-  if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<LaneScan wh={wh} label="Quét tem ô cần đếm" onScan={open} /><Err e={err} /></>);
+  if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<LaneScan wh={wh} label="Quét tem ô cần đếm" onScan={open} /><Err e={err} />{!host && <Tasks wh={wh} onPick={open} />}</>);
   return (<>
     <LaneHead l={info} />
     <Where wh={info.wh} lane={info.code} open={kind === "COUNT"} />

@@ -238,6 +238,64 @@ with sync_playwright() as pw:
     phone.reload(); expect(phone.get_by_role("heading", name="Mất mạng")).to_be_visible(); phone.screenshot(path=f"{SHOTS}/offline-page.png")
     phone.context.set_offline(False); expect(phone.locator("[name=emp]")).to_be_visible(); expect(phone.locator(".offline")).to_have_count(0)
     staff.goto(BASE + "/mobile"); staff.wait_for_url("**/mobile/count"); keeper.goto(BASE + "/mobile"); keeper.wait_for_url("**/mobile/map")
+    # đợt kiểm kê: tạo theo dãy, giao việc, đếm trên điện thoại, đếm lại, duyệt, xuất Excel, chốt
+    boss = page_for(b, viewport={"width": 1366, "height": 900})
+    login(boss, "QT01", NEW)
+    boss.goto(BASE + "/office/stocktake"); expect(boss.locator("h1")).to_contain_text("Đợt kiểm kê · Kho 8000")
+    boss.fill("#stname", "Kiểm đếm đầu kỳ PL-G-02"); boss.locator("label.rack", has_text="PL-G-02").click()
+    boss.screenshot(path=f"{SHOTS}/kk-tao-dot.png", full_page=True)
+    boss.locator("button", has_text="Tạo đợt (1 dãy").click(); boss.wait_for_url(re.compile(r"stocktake\?id=\d+"))
+    expect(boss.locator("h1")).to_contain_text("KK-"); url = boss.url
+    total = int(boss.locator("[data-kpi='Chưa đếm'] .n").inner_text())
+    first, second = [boss.locator("tbody tr").nth(i).get_attribute("data-lane") for i in (0, 1)]
+    boss.locator("button", has_text="Chọn cả").click(); boss.select_option("[aria-label='Giao cho']", label="Nhân viên thử (NV01)")
+    boss.locator("button", has_text=f"Giao {total} ô").click(); expect(boss.locator("[role=status]")).to_contain_text(f"Đã giao {total} ô")
+    counter = page_for(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    login(counter, "NV01", NEW)
+    counter.goto(BASE + "/mobile/count"); expect(counter.locator(".tasks h2")).to_contain_text(f"giao cho bạn {total}")
+    counter.screenshot(path=f"{SHOTS}/kk-pda-viec.png")
+    counter.locator(".task", has_text=first).click(); expect(counter.get_by_text(first, exact=True)).to_be_visible()
+    counter.fill("#sku", "TG-KT01"); counter.fill("#lot", "=KK1"); counter.fill("#loose", "7"); counter.click("text=+ Thêm dòng")
+    counter.locator("button", has_text="Gửi phiếu").click(); expect(counter.locator("[role=status]")).to_contain_text("Đã gửi KD-")
+    expect(counter.locator(".tasks h2")).to_contain_text(f"còn {total - 1} ô")
+    counter.locator(".task", has_text=second).click(); counter.locator("button", has_text="Báo ô trống").click()
+    expect(counter.locator(".tasks h2")).to_contain_text(f"còn {total - 2} ô")
+    assert counter.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang ở danh sách việc"
+    boss.reload(); expect(boss.locator("[data-kpi='Chờ duyệt'] .n")).to_have_text("2")
+    boss.locator(f"[aria-label='Lý do đếm lại {first}']").fill("kiểm tra lại lô"); boss.locator(f"tr[data-lane='{first}'] button", has_text="Đếm lại").click()
+    expect(boss.locator("[data-kpi='Cần đếm lại'] .n")).to_have_text("1")
+    counter.goto(BASE + "/mobile/count"); expect(counter.locator(".task").first).to_contain_text("Đếm lại: kiểm tra lại lô")
+    counter.screenshot(path=f"{SHOTS}/kk-pda-dem-lai.png")
+    counter.locator(".task").first.click(); counter.fill("#sku", "TG-KT01"); counter.fill("#lot", "=KK1"); counter.fill("#loose", "8"); counter.click("text=+ Thêm dòng")
+    counter.locator("button", has_text="Gửi phiếu").click(); expect(counter.locator("[role=status]")).to_contain_text("Đã gửi KD-")
+    boss.reload(); boss.locator(f"tr[data-lane='{first}'] button", has_text="Duyệt").click()
+    expect(boss.locator("[role=status]")).to_contain_text(f"Đã duyệt ô {first}")
+    boss.locator(f"tr[data-lane='{second}'] button", has_text="Duyệt").click(); expect(boss.locator("[data-kpi='Đã duyệt'] .n")).to_have_text(f"2/{total}")
+    boss.screenshot(path=f"{SHOTS}/kk-chi-tiet.png")
+    with boss.expect_download() as dl: boss.click("text=Xuất Excel")
+    x = f"{SHOTS}/kiem-ke.xlsx"; dl.value.save_as(x)
+    import openpyxl
+    wb = openpyxl.load_workbook(x)
+    assert wb.sheetnames == ["Tổng hợp", "Chênh lệch", "Danh sách ô"], wb.sheetnames
+    diff = list(wb["Chênh lệch"].values); assert len(diff) == 2 and diff[1][0] == first and diff[1][4] == "=KK1" and diff[1][5:8] == (0, 8, 8), diff
+    assert wb["Chênh lệch"]["E2"].data_type == "s", "số lô bắt đầu bằng = phải là chữ, không phải công thức"
+    assert len(list(wb["Danh sách ô"].values)) == total + 1
+    boss.fill("[aria-label='Ghi chú chốt đợt']", "kết thúc thử"); boss.locator("button", has_text="Chốt đợt").click()
+    expect(boss.locator("[role=status]")).to_contain_text("Đã chốt đợt")
+    boss.goto(BASE + "/office/stocktake"); expect(boss.locator("tbody tr").first).to_contain_text("Đã chốt")
+    boss.screenshot(path=f"{SHOTS}/kk-danh-sach.png", full_page=True)
+    # đợt thứ hai trên ô đã có tồn: báo ô trống thì phải ra lệch và độ chính xác 0%
+    boss.fill("#stname", "Kiểm lại PL-G-02"); boss.locator("label.rack", has_text="PL-G-02").click(); boss.locator("button", has_text="Tạo đợt (1 dãy").click()
+    boss.wait_for_url(re.compile(r"stocktake\?id=\d+"))
+    counter.goto(BASE + "/mobile/count"); counter.locator(".task", has_text="PL-G-02-01").click(); counter.locator("button", has_text="Báo ô trống").click()
+    expect(counter.locator("[role=status]")).to_contain_text("Đã gửi KD-")
+    boss.reload(); boss.locator("button", has_text="Ô lệch (1)").click(); expect(boss.locator("tr[data-lane='PL-G-02-01']")).to_contain_text("Lệch")
+    boss.screenshot(path=f"{SHOTS}/kk-o-lech.png")
+    boss.locator("tr[data-lane='PL-G-02-01'] button", has_text="Duyệt").click(); expect(boss.locator("[data-kpi='Độ chính xác'] .n")).to_have_text("0%")
+    boss.fill("[aria-label='Ghi chú chốt đợt']", "kết thúc thử"); boss.locator("button", has_text="Chốt đợt").click(); expect(boss.locator("[role=status]")).to_contain_text("Đã chốt đợt")
+    boss.set_viewport_size({"width": 390, "height": 800}); boss.goto(url); expect(boss.locator("h1")).to_contain_text("KK-")
+    assert boss.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang trang chi tiết đợt trên điện thoại"
+    counter.goto(BASE + "/mobile/count"); expect(counter.locator("#scan")).to_be_visible(); expect(counter.locator(".tasks")).to_have_count(0)
     # khóa tài khoản -> phiên đang mở mất hiệu lực
     keeper.emulate_media(color_scheme="dark"); keeper.goto(BASE + "/office/map"); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(3296); keeper.screenshot(path=f"{SHOTS}/map-sg2-dark.png", full_page=True); keeper.emulate_media(color_scheme="light")
     anon = page_for(b, viewport={"width": 390, "height": 760}); anon.goto(BASE + "/login"); anon.screenshot(path=f"{SHOTS}/login.png")
