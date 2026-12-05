@@ -17,6 +17,13 @@ function useSearch(q: string) {
   }, [q]);
   return { data: data?.q === q ? data : undefined, error };
 }
+/** Tra đúng một mã hàng từ chữ vừa gõ hoặc mã vừa quét. */
+export async function findSku(text: string): Promise<SkuHit> {
+  const q = text.trim().toUpperCase(), r = await rpc<Result>("sku.search", { q });
+  const hit = r.rows.find((x) => x.code === q) ?? (r.total === 1 ? r.rows[0] : undefined);
+  if (!hit) throw new Error(r.total ? "Có nhiều hàng giống nhau. Chạm vào đúng tên hàng trong danh sách." : `Không có hàng nào mang mã hoặc tên "${text.trim()}"`);
+  return hit;
+}
 /** Tên hàng ứng với mã đang có (mã gõ tay, quét, hoặc ô PL gán sẵn). */
 export function useSkuName(code: string) {
   const c = code.trim().toUpperCase();
@@ -32,15 +39,15 @@ export function useSkuName(code: string) {
  * Ô "Tên hàng": gõ một phần tên (có dấu hoặc không), chọn trong danh sách thì ra mã.
  * value = tên của mã đang chọn; sửa lại tên thì bỏ mã cũ (onType) để không gửi nhầm mã.
  */
-export function SkuName({ value = "", onPick, onType, readOnly }: { value?: string; onPick: (s: SkuHit) => void; onType?: () => void; readOnly?: boolean }) {
+export function SkuName({ value = "", onPick, onType, readOnly, auto, onError }: { value?: string; onPick: (s: SkuHit) => void; onType?: () => void; readOnly?: boolean; auto?: boolean; onError?: (m: string) => void }) {
   const [q, setQ] = useState("");
   const typing = value ? "" : q.trim();
   const { data, error } = useSearch(typing);
   const pick = (s: SkuHit) => { setQ(""); onPick(s); };
   return (<div className="skuname">
     <label className="lb" htmlFor="skuname">Tên hàng</label>
-    <input id="skuname" type="search" autoComplete="off" enterKeyHint="search" readOnly={readOnly} value={value || q} placeholder="Gõ tên hàng, ví dụ: khau trang"
-      onChange={(e) => { setQ(e.target.value); onType?.(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (data?.total === 1) pick(data.rows[0]); } }} />
+    <input id="skuname" type="search" autoFocus={auto} autoComplete="off" enterKeyHint="search" readOnly={readOnly} value={value || q} placeholder="Gõ tên hàng, ví dụ: khau trang"
+      onChange={(e) => { setQ(e.target.value); onType?.(); }} onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (data?.total === 1) pick(data.rows[0]); else if (typing) findSku(typing).then(pick).catch((x) => onError?.(x.message)); }} />
     <Err e={error} />
     {typing.length >= 2 && !error && <div className="hits" aria-live="polite">
       {!data ? <p className="m">Đang tìm…</p> : !data.total ? <p className="msg">Không thấy hàng nào khớp. Gõ ít chữ hơn, hoặc quét mã trên thùng.</p> : <>

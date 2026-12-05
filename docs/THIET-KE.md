@@ -169,3 +169,23 @@ Giao diện chọn theo `data-theme` trên `<html>`, đặt bằng script trong 
 Tên hiển thị "Kho SG 2", mã kho vẫn là 6000 (db/009). Thêm lối đi theo vùng anh Trí khoanh (src/lib/sg2-marks.ts): cột x 8–10; ngang giữa PW-A-02 và PW-A-05; dọc giữa PW-B-01 và PW-B-02; ngang giữa PL-A-05/06 và PL-A-03/04; dọc giữa hai nửa khu PL-A; giữa PL-C-02 và PL-D-01; giữa PL-D-02 và PW-C-01. Không vị trí lưu trữ nào bị ảnh hưởng.
 
 Bổ sung tường bao còn thiếu (ô tô xám không ghi chữ): mép trái, mép trên khu PW-A, mép dưới đoạn x 78–93 và 96–109. "Khu vực để xe" giữ là khu chức năng. Trên giao diện và thông báo, chữ "sâu" đổi thành "ô" (db/010).
+
+## Đợt kiểm kê (05/12/2026, migration 011)
+- Văn phòng → "Đợt kiểm kê": chọn dãy, tạo đợt (KK-), giao ô cho người đếm, lọc theo trạng thái/dãy/người, yêu cầu đếm lại (từ chối phiếu kèm lý do), duyệt tất cả ô khớp, chốt đợt, xuất Excel (Tổng hợp, Chênh lệch, Danh sách ô).
+- PDA → "Đếm tồn": danh sách ô còn phải đếm (giao cho mình hoặc chưa giao), không hiện tồn hệ thống.
+- Ô trong đợt đang mở chỉ đếm mù (không sửa tồn trực tiếp). Ô đã giao thì chỉ người được giao hoặc người có quyền duyệt được đếm. Mỗi ô chỉ thuộc một đợt đang mở.
+- Tồn hệ thống được chụp lại lúc gửi phiếu để báo cáo. Độ chính xác = ô khớp / ô đã duyệt; ô đếm đầu kỳ không tính.
+- Quyền: tạo và giao việc (Quản trị, Thủ kho, Tổ trưởng); duyệt và chốt (Quản trị, Thủ kho). Người đếm không tự duyệt.
+- Đếm mù không nhập NSX thì giữ NSX/HSD đang có của đúng mã + lô trong ô (trước đây duyệt phiếu làm mất ngày).
+- Chưa gồm: đóng băng giao dịch toàn kho, kiểm kê cuốn chiếu tự lập danh sách theo ABC.
+
+## Thao tác cập nhật vị trí theo từng bước (05/12/2026)
+
+Mục tiêu: lao động phổ thông làm đúng ngay lần đầu. Không đổi database.
+
+- Đếm hàng 3 bước: quét ô → nhập hàng trong ô → kiểm tra và gửi. Chuyển hàng và Cất hàng mới 4 bước, bước cuối là bảng đọc lại trước khi lưu.
+- Một ô "Tên hàng" cho cả gõ tên, gõ mã, đầu đọc PDA và camera; bỏ ô "Mã hàng" riêng.
+- Vị trí ô khi đếm phải tự chạm chọn (trừ khi tem đã ghi vị trí hoặc ô chỉ có 1 vị trí).
+- Báo ô trống tách khỏi nút gửi và có màn hỏi lại.
+- Ô đến bị khóa, đang chờ duyệt hoặc sai mã hàng cố định bị báo ngay lúc quét (máy chủ vẫn kiểm tra lại khi lưu).
+- Ngày sản xuất, số phiếu giao: mục "không bắt buộc" (ngày sản xuất hiện sẵn nếu mã có hạn dùng theo ngày).

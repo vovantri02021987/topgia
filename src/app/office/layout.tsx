@@ -9,7 +9,7 @@ import { Logout } from "@/components/ui";
 export const dynamic = "force-dynamic";
 const MENU: [string, string, string][] = [
   ["/office", "Tổng quan", "map.view"], ["/office/map", "Sơ đồ kho", "map.view"], ["/office/ops", "Cập nhật vị trí", "map.view"], ["/office/skus", "Mã hàng", "sku.view"],
-  ["/office/labels", "Tem ô", "label.print"], ["/office/count", "Duyệt kiểm đếm", "count.view"], ["/office/stock", "Tồn kho", "stock.view"], ["/office/moves", "Thẻ kho", "stock.view"],
+  ["/office/labels", "Tem ô", "label.print"], ["/office/stocktake", "Đợt kiểm kê", "count.view"], ["/office/count", "Duyệt kiểm đếm", "count.view"], ["/office/stock", "Tồn kho", "stock.view"], ["/office/moves", "Thẻ kho", "stock.view"],
   ["/mobile/count", "Màn hình PDA", "count.submit"], ["/office/users", "Tài khoản", "user.manage"], ["/office/audit", "Nhật ký", "audit.view"],
 ];
 export default async function Office({ children }: { children: React.ReactNode }) {

@@ -64,7 +64,7 @@ export function Where({ wh, lane, open = true }: { wh: Wh; lane: string; open?: 
   useEffect(() => { if (host) return; let live = true; rpc<Lane[]>("map", { wh }).then((d) => live && setLanes(d)).catch(() => {}); return () => { live = false; }; }, [wh, host]);
   const found = lanes?.find((l) => l.code === lane);
   if (!found?.bins.some((b) => b.x !== null)) return null;
-  return <details className="card where" open={open}><summary>Vị trí ô {lane} trong kho</summary><WhMap wh={wh} lanes={lanes!} selected={lane} mini /></details>;
+  return <details className="card where" open={open}><summary>Xem ô {lane} trên sơ đồ</summary><WhMap wh={wh} lanes={lanes!} selected={lane} mini /></details>;
 }
 export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked?: string | null }; title?: string }) {
   return (<div className="card">{title && <div className="m">{title}</div>}<div className="n">{l.code}</div>
@@ -72,6 +72,15 @@ export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string
     {l.locked && <p className="msg bad">Ô đang khóa: {l.locked}</p>}</div>);
 }
 export const ItemText = ({ i }: { i: Item }) => <span><b>Ô {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot}{i.mfg ? ` · NSX ${dmy(i.mfg)}` : ""}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
+/** Lý do không bỏ được hàng vào ô này, "" nếu được. Máy chủ vẫn kiểm tra lại khi lưu. */
+export function laneBlock(l: LaneItems, sku: string | undefined, from?: string) {
+  if (l.locked && l.code !== from) return `Ô ${l.code} đang khóa (${l.locked}). Chọn ô khác.`;
+  if (l.pending) return `Ô ${l.code} đang có phiếu đếm chờ duyệt. Chọn ô khác.`;
+  if (l.zone !== "PL" || !sku) return "";
+  if (l.sku && l.sku !== sku) return `Ô ${l.code} chỉ để hàng ${l.skuName} (${l.sku}). Chọn ô khác.`;
+  const other = l.items.find((i) => i.sku !== sku);
+  return other ? `Ô ${l.code} đang có hàng khác: ${other.name} (${other.sku}). Chọn ô khác.` : "";
+}
 /** Vị trí ô ghi trong mã đã chọn (ô-NN), 0 nếu chỉ chọn cả ô. */
 export const depthIn = (code: string, lane: string) => (code !== lane && code.startsWith(lane + "-") ? +code.slice(-2) : 0);
 /** Gợi ý vị trí ô khi nhận hàng: vị trí đã chứa đúng mã + lô, nếu không thì vị trí trống trong cùng nhất (cất từ trong ra). */
@@ -82,7 +91,7 @@ export function suggestDepth(l: LaneItems, sku: string, lot: string) {
   return 1;
 }
 export function DepthSelect({ lane, value, set }: { lane: LaneItems; value: number; set: (n: number) => void }) {
-  return (<><label className="lb" htmlFor="todepth">Vị trí ô đặt hàng</label><select id="todepth" value={value} onChange={(e) => set(+e.target.value)}>{Array.from({ length: lane.depth }, (_, i) => i + 1).map((d) => {
+  return (<><label className="lb" htmlFor="todepth">Đặt vào vị trí ô số (01 sát lối đi)</label><select id="todepth" value={value} onChange={(e) => set(+e.target.value)}>{Array.from({ length: lane.depth }, (_, i) => i + 1).map((d) => {
     const has = lane.items.filter((x) => x.depth === d);
     return <option key={d} value={d}>{two(d)}{has.length ? ` – đang có ${has.map((x) => x.sku + " lô " + x.lot).join(", ")}` : " – trống"}</option>; })}</select></>);
 }
