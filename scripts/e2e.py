@@ -202,6 +202,21 @@ with sync_playwright() as pw:
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang trên điện thoại nhỏ"
     staff.screenshot(path=f"{SHOTS}/pda-small.png")
     keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "6000")
+    # cài lên điện thoại: manifest, icon, service worker, điểm vào PDA, báo mất mạng
+    m = json.load(urllib.request.urlopen(BASE + "/manifest.webmanifest"))
+    assert m["start_url"] == "/mobile" and m["display"] == "standalone", m
+    for i in m["icons"]: assert urllib.request.urlopen(BASE + i["src"]).headers["content-type"] == "image/png", i
+    phone = page_for(b, viewport={"width": 390, "height": 760}, is_mobile=True, has_touch=True)
+    phone.goto(BASE + "/login"); expect(phone.get_by_text("Cài ứng dụng lên màn hình chính")).to_be_visible()
+    phone.get_by_text("Cài ứng dụng lên màn hình chính").click(); phone.screenshot(path=f"{SHOTS}/install-login.png", full_page=True)
+    phone.evaluate("navigator.serviceWorker.ready.then(() => 1)"); phone.wait_for_function("!!navigator.serviceWorker.controller")
+    # trình duyệt cho phép cài -> hiện nút, bấm thì gọi hộp thoại cài
+    phone.evaluate("""() => { const e = new Event('beforeinstallprompt', {cancelable: true}); e.prompt = async () => { window.asked = true }; e.userChoice = Promise.resolve({outcome: 'accepted'}); window.dispatchEvent(e) }""")
+    phone.get_by_role("button", name="Cài ứng dụng", exact=True).click(); phone.wait_for_function("window.asked === true")
+    phone.context.set_offline(True); expect(phone.locator(".offline")).to_be_visible(); phone.screenshot(path=f"{SHOTS}/offline-bar.png")
+    phone.reload(); expect(phone.get_by_role("heading", name="Mất mạng")).to_be_visible(); phone.screenshot(path=f"{SHOTS}/offline-page.png")
+    phone.context.set_offline(False); expect(phone.locator("[name=emp]")).to_be_visible(); expect(phone.locator(".offline")).to_have_count(0)
+    staff.goto(BASE + "/mobile"); staff.wait_for_url("**/mobile/count"); keeper.goto(BASE + "/mobile"); keeper.wait_for_url("**/mobile/map")
     # khóa tài khoản -> phiên đang mở mất hiệu lực
     keeper.emulate_media(color_scheme="dark"); keeper.goto(BASE + "/office/map"); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(3296); keeper.screenshot(path=f"{SHOTS}/map-sg2-dark.png", full_page=True); keeper.emulate_media(color_scheme="light")
     anon = page_for(b, viewport={"width": 390, "height": 760}); anon.goto(BASE + "/login"); anon.screenshot(path=f"{SHOTS}/login.png")
