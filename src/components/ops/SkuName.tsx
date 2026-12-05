@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { rpc } from "@/components/api";
 import { Err } from "@/components/ui";
-export type SkuHit = { code: string; name: string; packSpec: string | null; uom: string };
+export type SkuHit = { code: string; name: string; packSpec: string | null; uom: string; perPallet: number | null };
 type Result = { total: number; rows: SkuHit[] };
 const WAIT = 300;
 /** Tìm mã hàng sau khi ngừng gõ; chỉ nhận kết quả của lần gõ mới nhất. */
@@ -20,13 +20,13 @@ function useSearch(q: string) {
 /** Tên hàng ứng với mã đang có (mã gõ tay, quét, hoặc ô PL gán sẵn). */
 export function useSkuName(code: string) {
   const c = code.trim().toUpperCase();
-  const [known, setKnown] = useState<Record<string, string>>({});
+  const [known, setKnown] = useState<Record<string, SkuHit>>({});
   const has = !c || c in known;
   const { data } = useSearch(has ? "" : c);
   const found = data?.rows.find((r) => r.code === c);
-  const name = known[c] ?? found?.name ?? "";
-  useEffect(() => { if (found) setKnown((k) => ({ ...k, [found.code]: found.name })); }, [found]);
-  return { name, missing: !!c && !has && !!data && !found, remember: (s: SkuHit) => setKnown((k) => ({ ...k, [s.code]: s.name })) };
+  const sku = known[c] ?? found;
+  useEffect(() => { if (found) setKnown((k) => ({ ...k, [found.code]: found })); }, [found]);
+  return { name: sku?.name ?? "", perPallet: sku ? sku.perPallet : undefined, missing: !!c && !has && !!data && !found, remember: (s: SkuHit) => setKnown((k) => ({ ...k, [s.code]: s })) };
 }
 /**
  * Ô "Tên hàng": gõ một phần tên (có dấu hoặc không), chọn trong danh sách thì ra mã.

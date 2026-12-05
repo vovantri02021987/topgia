@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { dmy, fmt, rpc, useRpc } from "@/components/api";
+import { fmt, rpc, useRpc } from "@/components/api";
 import { MapView } from "@/components/MapView";
 import { loadLane, two, ZONE, type LaneItems } from "@/components/ops/common";
 import { Count } from "@/components/ops/Count";
@@ -62,7 +62,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
             try { await rpc("slot.assign", { wh, rows: [{ lane: lane.code, sku: sku.trim() || null }] }); setMsg("Đã lưu mã gán cho ô"); changed.current(); } catch (x) { setBad((x as Error).message); } }}>
             <label className="lb">Mã hàng cố định</label><div className="row nw"><input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Để trống = bỏ gán" /><button className="btn">Lưu</button></div></form>}
           {msg && <p className="msg">{msg}</p>}
-          {here && (here.items.length ? <table><thead><tr><th>Vị trí</th><th>Mã / lô / HSD</th>{here.can.qty && <th className="num">SL</th>}</tr></thead><tbody>{here.items.map((s) => <tr key={s.bin + s.sku + s.lot}><td>{s.bin.slice(-2)}</td><td><b>{s.sku}</b><br /><span className="m">{s.name}<br />Lô {s.lot} · {dmy(s.exp)}</span></td>{here.can.qty && <td className="num">{fmt(s.qty!)} {s.uom}</td>}</tr>)}</tbody></table> : <p className="m">Chưa có tồn.</p>)}
+          {here && (here.items.length ? <table><thead><tr><th>Vị trí</th><th>Mã / lô</th>{here.can.qty && <th className="num">SL</th>}</tr></thead><tbody>{here.items.map((s) => <tr key={s.bin + s.sku + s.lot}><td>{s.bin.slice(-2)}</td><td><b>{s.sku}</b><br /><span className="m">{s.name}<br />Lô {s.lot}</span></td>{here.can.qty && <td className="num">{fmt(s.qty!)} thùng/kiện</td>}</tr>)}</tbody></table> : <p className="m">Chưa có tồn.</p>)}
         </>}
         <Err e={bad} />
         {!view && <div className="pda inmap" key={tab.n}>{tab.op === "count" ? <Count initial={tab.start} edit={tab.edit} /> : tab.op === "move" ? <Move initial={tab.start} /> : tab.op === "receive" ? <Receive initial={tab.start} /> : <LaneInfo initial={tab.start} />}</div>}
