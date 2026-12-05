@@ -110,3 +110,28 @@ Nguồn: file "Layout kho SG2 mới.xlsx". 21 dãy, 459 ô, 3.296 vị trí sàn
 
 1. Quy tắc như kho 8000: PL, PW xếp 1 tầng; ô PL 1 mã cố định; ô PW 1 mã 1 lô; vị trí 01 ở phía đánh số.
 2. File không có khu hàng hoàn/biệt trữ nên kho 6000 chưa có ô `QT`; chưa đánh dấu vị trí sát cột.
+
+## Cập nhật vị trí lưu kho (05/12/2026, db/006_cap_nhat_vi_tri.sql)
+
+Bốn việc, dùng được trên web văn phòng (`/office/ops`), PDA và điện thoại (`/mobile/*`):
+
+| Việc | Hiệu lực tồn | Số phiếu | Quyền (vai trò) |
+|---|---|---|---|
+| Chuyển vị trí, châm hàng PW → PL | Ngay | CV- | stock.move: Admin, Thủ kho, Trưởng ca/nhóm, Nhân viên kho |
+| Cất hàng mới nhập (nhà máy/OEM) | Ngay | NH- | stock.receive: như trên |
+| Đếm lại / sửa tồn ô | Sau khi người khác duyệt | KD- | count.submit; sửa trực tiếp cần thêm stock.view |
+| Khóa ô hỏng | Ngay | – | lane.lock: Admin, Thủ kho, Trưởng ca/nhóm |
+| Sát cột, số vị trí sâu | Ngay | – | lane.edit: Admin, Thủ kho |
+| Gán/đổi mã cố định ô PL | Ngay | – | slot.assign (như cũ, gồm Data kho) |
+
+Quy tắc khóa trong database:
+
+- Mỗi lần chuyển/cất ghi sổ tồn bất biến (`stock_movements`) trong cùng giao dịch; bấm đúp không ghi hai lần (`request_id`).
+- Ô PL 1 mã (đúng mã đã gán); ô PW 1 mã, 1 lô, cùng NSX/HSD. Tồn không âm. Hàng hết hạn không vào PL, không cất mới.
+- Ô đang có phiếu đếm chờ duyệt không chuyển/cất được. Phiếu sửa tồn bị từ chối nếu ô có biến động sau lúc nạp số.
+- Ô khóa không nhận hàng, vẫn lấy ra và đếm được.
+- Lấy hàng khỏi khu hàng hoàn cần quyền duyệt kiểm đếm.
+- Nhân viên kho không thấy số tồn ở màn chuyển và thông tin ô (giữ kiểm đếm mù); vẫn thấy mã, lô, HSD.
+- Chỉ chuyển trong cùng một kho. Chỉ thêm vị trí sâu khi sơ đồ còn chỗ trống; chỉ bớt vị trí trống; đổi xong in lại tem ô.
+
+Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/đảo phiếu (sửa sai bằng "Sửa tồn ô").

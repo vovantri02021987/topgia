@@ -2,8 +2,9 @@
 import { WAREHOUSES, type Wh } from "@/lib/const";
 import type { Kind, Mark } from "@/lib/map-types";
 export type Bin = { n: number; x: number | null; y: number | null; p: boolean; q: number | null };
-export type Lane = { code: string; zone: string; rack: string; depth: number; sku: string | null; count: string | null; bins: Bin[] };
+export type Lane = { code: string; zone: string; rack: string; depth: number; sku: string | null; count: string | null; locked?: string | null; bins: Bin[] };
 export function statusFill(l: Lane, b: Bin) {
+  if (l.locked) return "var(--locked)";
   if (l.count === "SUBMITTED") return "var(--wait)";
   if ((b.q ?? 0) > 0) return "var(--full)";
   if (l.count === "APPROVED") return b.q === null ? "var(--done)" : "var(--card)";
@@ -54,7 +55,7 @@ export function WhMap({ wh, lanes, selected, find = "", mini, zoom = 1, onPick }
         {cfg.arrows.map(([x, y, d]) => <path key={x + "-" + y} className="k-arrow" d="M-.8 -.55 .8 0 -.8 .55Z" transform={`translate(${x} ${y}) rotate(${d})`} />)}
         {!mini && cfg.widths.map(([t, x, y]) => <text key={x + "-" + y} className="mt halo" x={x} y={y} fontSize={0.7} textAnchor="middle">{t}</text>)}</g>
       {ret && onPick && <rect className={"k-hit" + (selected === cfg.returnLane ? " sel" : "")} data-area={cfg.returnLane} x={ret[2]} y={ret[3]} width={ret[4]} height={ret[5]} onClick={() => onPick(cfg.returnLane)}><title>{cfg.returnLane}</title></rect>}
-      {lanes.flatMap((l) => l.bins.filter((b) => b.x !== null).map((b) => <rect key={l.code + b.n} data-lane={l.code} className={"c" + (on(l) ? " sel" : "")} x={b.x!} y={b.y!} width={0.94} height={0.94} fill={mini ? (l.code === selected ? "var(--brand)" : l.zone === "PL" ? "var(--pl)" : "var(--pw)") : statusFill(l, b)} onClick={onPick && (() => onPick(l.code))}><title>{`${l.code}-${String(b.n).padStart(2, "0")}${l.sku ? " · " + l.sku : ""}${b.p ? " · sát cột" : ""}`}</title></rect>))}
+      {lanes.flatMap((l) => l.bins.filter((b) => b.x !== null).map((b) => <rect key={l.code + b.n} data-lane={l.code} className={"c" + (on(l) ? " sel" : "")} x={b.x!} y={b.y!} width={0.94} height={0.94} fill={mini ? (l.code === selected ? "var(--brand)" : l.zone === "PL" ? "var(--pl)" : "var(--pw)") : statusFill(l, b)} onClick={onPick && (() => onPick(l.code))}><title>{`${l.code}-${String(b.n).padStart(2, "0")}${l.sku ? " · " + l.sku : ""}${b.p ? " · sát cột" : ""}${l.locked ? " · đang khóa: " + l.locked : ""}`}</title></rect>))}
       {!mini && lanes.flatMap((l) => l.bins.filter((b) => b.p && b.x !== null).map((b) => <circle key={"p" + l.code + b.n} className="pillar" cx={b.x! + 0.47} cy={b.y! + 0.47} r={0.17} pointerEvents="none" />))}
       <g pointerEvents="none">{[...racks].map(([r, bs]) => { const b = box(bs); const tall = b.y1 - b.y0 > (b.x1 - b.x0) * 2;
         // Hai dãy đặt lưng nhau: nhãn của dãy dưới/phải đưa ra phía ngoài để không đè lên dãy kia.

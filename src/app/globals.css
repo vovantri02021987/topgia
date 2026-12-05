@@ -1,11 +1,11 @@
 /* Bảng màu theo identity sheet Topgia: cam #E88838, đỏ #C82828, ngọc #08A888, mực #2A2623, kem #F5F1EA. */
 :root{--bg:#f5f1ea;--card:#fff;--ink:#2a2623;--mute:#665e56;--line:#e3dbcf;--brand:#e88838;--brandInk:#2a2623;--soft:#fbeada;--teal:#08a888;--tealInk:#05705a;--bad:#c82828;
 --logo-orange:#e88838;--logo-red:#c82828;--logo-teal:#08a888;
---pl:#f8d0a6;--pw:#ddd0bc;--full:#08a888;--wait:#c82828;--done:#08a888;
+--pl:#f8d0a6;--pw:#ddd0bc;--full:#08a888;--wait:#c82828;--done:#08a888;--locked:#6f6a65;
 --floor:#fcfaf6;--aisle:#eee7da;--lane:#b9a98f;--wall:#2a2623;--area:#e9e4dc;--areaLine:#c9bfb0;--ret:#f6dada;--stage:#fdeedd;--belt:#5c544c;--beltBg:#d8d0c4;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1917;--card:#2a2623;--ink:#f5f1ea;--mute:#bfb5aa;--line:#47403a;--soft:#4a3523;--tealInk:#4fd3b6;--bad:#c83434;
 --logo-red:#e24b4b;--logo-teal:#2fc9a8;
---pl:#7a4f2b;--pw:#5d5348;--full:#14b593;--wait:#ef5350;--done:#14b593;
+--pl:#7a4f2b;--pw:#5d5348;--full:#14b593;--wait:#ef5350;--done:#14b593;--locked:#a49c94;
 --floor:#221f1c;--aisle:#35302b;--lane:#7d7164;--wall:#f5f1ea;--area:#3a342f;--areaLine:#5a5149;--ret:#4d2a2a;--stage:#43311f;--belt:#d8d0c4;--beltBg:#534a42;color-scheme:dark}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
@@ -41,6 +41,13 @@ button,input,select,textarea{font:inherit;color:var(--ink)}input,select,textarea
 .zoom{display:inline-flex;gap:6px;align-items:center}.zoom .btn{min-width:38px}
 .login{max-width:380px;margin:8vh auto;padding:26px 22px 16px;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:16px}.hero{display:flex;justify-content:center;margin-bottom:14px}.login h1{text-align:center;font-size:15px;color:var(--mute)}@media(max-width:420px){.login{margin:4vh 12px}}.login input,.login .btn{width:100%;margin-bottom:10px;padding:12px}
 .pda{max-width:440px;margin:auto;padding:12px}.pda input,.pda select{width:100%;padding:12px;font-size:16px}.pda .btn{padding:14px;font-size:16px}.wide{width:100%;margin-bottom:8px}
-.lb{display:block;font-weight:600;margin:8px 0 4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px;margin-bottom:12px}.tabs nav a{font-size:14px;line-height:1.25;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px;border:1px solid var(--line);background:var(--card);font-weight:600}.tabs nav a.on{background:var(--brand);border-color:var(--brand)}
+.item{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;min-height:48px}.item:hover{background:var(--soft)}
+.line{padding:8px 0;border-bottom:1px solid var(--line)}.line:last-child{border:0}summary{cursor:pointer}details.card>summary{margin-bottom:6px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.actions .btn{flex:1 1 130px;text-align:center;text-decoration:none}a.btn{display:inline-block;text-decoration:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{min-width:48px;min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}.chip.on{background:var(--ink);color:var(--card)}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;min-height:44px}.pda .check input{width:24px;height:24px;padding:0;flex:none}
+.pda.opsbox{margin:0;max-width:520px}.tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--soft);font-size:12px;vertical-align:2px}
+.lb{display:block;font-weight:600;margin:8px 0 4px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.two input{width:100%;min-width:0}
 .labels{display:flex;flex-wrap:wrap;gap:4mm}.label{width:100mm;height:50mm;background:#fff;color:#000;border:1px solid #999;padding:3mm;display:flex;gap:3mm;align-items:center;overflow:hidden}.label svg{width:38mm;height:38mm;flex:none}.label b{font-size:7mm;display:block;line-height:1.15}
 @media print{@page{size:100mm 50mm;margin:0}body{background:#fff}header,header::after,.noprint{display:none!important}main{padding:0;max-width:none}.labels{display:block}.label{border:0;break-after:page;height:49.8mm}.label:last-child{break-after:auto}header+main{margin:0}}
