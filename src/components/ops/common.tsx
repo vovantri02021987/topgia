@@ -68,13 +68,13 @@ export function Where({ wh, lane, open = true }: { wh: Wh; lane: string; open?: 
 }
 export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked?: string | null }; title?: string }) {
   return (<div className="card">{title && <div className="m">{title}</div>}<div className="n">{l.code}</div>
-    <div className="m">{WAREHOUSES[l.wh].name} · {ZONE[l.zone]} · {l.depth} vị trí sâu (01 sát lối đi){l.sku ? ` · Ô dành cho ${l.sku} – ${l.skuName}` : ""}</div>
+    <div className="m">{WAREHOUSES[l.wh].name} · {ZONE[l.zone]} · {l.depth} vị trí ô (01 sát lối đi){l.sku ? ` · Ô dành cho ${l.sku} – ${l.skuName}` : ""}</div>
     {l.locked && <p className="msg bad">Ô đang khóa: {l.locked}</p>}</div>);
 }
-export const ItemText = ({ i }: { i: Item }) => <span><b>Sâu {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot}{i.mfg ? ` · NSX ${dmy(i.mfg)}` : ""}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
-/** Vị trí sâu ghi trong mã đã chọn (ô-NN), 0 nếu chỉ chọn cả ô. */
+export const ItemText = ({ i }: { i: Item }) => <span><b>Ô {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot}{i.mfg ? ` · NSX ${dmy(i.mfg)}` : ""}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
+/** Vị trí ô ghi trong mã đã chọn (ô-NN), 0 nếu chỉ chọn cả ô. */
 export const depthIn = (code: string, lane: string) => (code !== lane && code.startsWith(lane + "-") ? +code.slice(-2) : 0);
-/** Gợi ý vị trí sâu khi nhận hàng: vị trí đã chứa đúng mã + lô, nếu không thì vị trí trống trong cùng nhất (cất từ trong ra). */
+/** Gợi ý vị trí ô khi nhận hàng: vị trí đã chứa đúng mã + lô, nếu không thì vị trí trống trong cùng nhất (cất từ trong ra). */
 export function suggestDepth(l: LaneItems, sku: string, lot: string) {
   const same = l.items.find((i) => i.sku === sku && i.lot === lot);
   if (same) return same.depth;
@@ -82,7 +82,7 @@ export function suggestDepth(l: LaneItems, sku: string, lot: string) {
   return 1;
 }
 export function DepthSelect({ lane, value, set }: { lane: LaneItems; value: number; set: (n: number) => void }) {
-  return (<><label className="lb" htmlFor="todepth">Vị trí sâu đặt hàng</label><select id="todepth" value={value} onChange={(e) => set(+e.target.value)}>{Array.from({ length: lane.depth }, (_, i) => i + 1).map((d) => {
+  return (<><label className="lb" htmlFor="todepth">Vị trí ô đặt hàng</label><select id="todepth" value={value} onChange={(e) => set(+e.target.value)}>{Array.from({ length: lane.depth }, (_, i) => i + 1).map((d) => {
     const has = lane.items.filter((x) => x.depth === d);
     return <option key={d} value={d}>{two(d)}{has.length ? ` – đang có ${has.map((x) => x.sku + " lô " + x.lot).join(", ")}` : " – trống"}</option>; })}</select></>);
 }

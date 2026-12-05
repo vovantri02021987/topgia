@@ -33,7 +33,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
     } catch (e) { setErr((e as Error).message); }
   }
   useInitial(initial, (r) => open(r, edit));
-  // Bấm sơ đồ: cùng ô thì chọn vị trí sâu đang đếm, khác ô thì mở ô mới.
+  // Bấm sơ đồ: cùng ô thì chọn vị trí ô đang đếm, khác ô thì mở ô mới.
   useMapPick((raw) => {
     const code = raw.slice(raw.indexOf(":") + 1);
     if (info && (code === info.code || code.startsWith(info.code + "-"))) { const d = depthIn(code, info.code); if (d) setF((v) => ({ ...v, depth: d })); return; }
@@ -71,7 +71,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
       {info.canEdit && kind === "COUNT" && !lines.length && <button className="btn alt wide" onClick={() => current(info).catch((e) => setErr(e.message))}>Nạp tồn hiện tại để sửa</button>}
       {kind === "EDIT" && <p className="msg">Đang sửa tồn của ô: sửa hoặc xóa dòng sai, thêm dòng thiếu rồi gửi. Tồn chỉ đổi sau khi người khác duyệt.</p>}
       <div className="card">
-        <label className="lb" htmlFor="depth">Vị trí sâu</label><select id="depth" value={f.depth} onChange={(e) => setF({ ...f, depth: +e.target.value })}>{Array.from({ length: info.depth }, (_, i) => <option key={i} value={i + 1}>{two(i + 1)}</option>)}</select>
+        <label className="lb" htmlFor="depth">Vị trí ô</label><select id="depth" value={f.depth} onChange={(e) => setF({ ...f, depth: +e.target.value })}>{Array.from({ length: info.depth }, (_, i) => <option key={i} value={i + 1}>{two(i + 1)}</option>)}</select>
         <SkuName value={info.zone === "PL" && info.sku ? info.skuName ?? "" : product.name} readOnly={info.zone === "PL" && !!info.sku} onPick={(s) => { product.remember(s); setF((v) => ({ ...v, sku: s.code, exp: null })); }} onType={() => setF((v) => ({ ...v, sku: "", exp: null }))} />
         <label className="lb" htmlFor="sku">Mã hàng</label><input id="sku" value={f.sku} onChange={set("sku")} readOnly={info.zone === "PL" && !!info.sku} autoCapitalize="characters" placeholder="Tự điền khi chọn tên hàng" />
         {product.missing && <p className="m">Chưa có mã hàng này trong danh mục.</p>}
@@ -80,7 +80,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
         <QtyFields pallets={f.pallets} loose={f.loose} per={f.sku ? product.perPallet : undefined} onPallets={(v) => setF({ ...f, pallets: v })} onLoose={(v) => setF({ ...f, loose: v })} />
         <button className="btn alt wide" style={{ marginTop: 10 }} onClick={add}>+ Thêm dòng</button></div>
       <Err e={err} />
-      {lines.map((l, i) => <div className="card row nw" key={i} style={{ justifyContent: "space-between" }}><span><b>Sâu {two(l.depth)}</b> · {l.sku}<br />{l.name && <>{l.name}<br /></>}<span className="m">Lô {l.lot} · {fmt(+l.pallets || 0)} pallet nguyên + {fmt(+l.loose || 0)} lẻ = <b>{fmt(totalQty(l.pallets, l.loose, l.perPallet) ?? 0)} {UNIT}</b></span></span>
+      {lines.map((l, i) => <div className="card row nw" key={i} style={{ justifyContent: "space-between" }}><span><b>Ô {two(l.depth)}</b> · {l.sku}<br />{l.name && <>{l.name}<br /></>}<span className="m">Lô {l.lot} · {fmt(+l.pallets || 0)} pallet nguyên + {fmt(+l.loose || 0)} lẻ = <b>{fmt(totalQty(l.pallets, l.loose, l.perPallet) ?? 0)} {UNIT}</b></span></span>
         <span className="row nw" style={{ margin: 0 }}><button className="btn alt" onClick={() => { setF(l); setLines(lines.filter((_, j) => j !== i)); }}>Sửa</button><button className="btn red" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Xóa</button></span></div>)}
       <button className="btn wide" disabled={busy} onClick={send}>{busy ? "Đang gửi…" : lines.length ? `Gửi phiếu (${lines.length} dòng)` : "Báo ô trống"}</button></>}
     {info.pending && <Err e={err} />}

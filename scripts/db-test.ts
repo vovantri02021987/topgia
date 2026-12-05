@@ -39,7 +39,7 @@ try {
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ sku: "T-B" })]), /chỉ được chứa/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-06", [L({}), L({ depth: 2, sku: "T-B" })]), /tối đa 1 mã/);
   await fails("fn_count_submit", submit(staff, "PW-G-01-01", [L({}), L({ depth: 2, lot: "L2" })]), /1 lô/);
-  await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ depth: 4 })]), /Vị trí sâu/);
+  await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ depth: 4 })]), /Vị trí ô/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ pallets: 0, loose: 0 })]), /lớn hơn 0/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ pallets: -1, loose: 99 })]), /âm/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ sku: "NOPE" })]), /Không có SKU/);
@@ -80,6 +80,8 @@ try {
   const [s2] = await q("select count(*)::int lanes, sum(depth) filter (where zone='PL')::int pl, sum(depth) filter (where zone='PW')::int pw, count(distinct rack)::int racks from lanes where wh='6000'");
   assert.deepEqual(s2, { lanes: 459, pl: 524, pw: 2772, racks: 21 }); n++;
   assert.equal((await q("select count(*)::int c from bins where wh='6000'"))[0].c, 3296); n++;
+  assert.equal((await q("select name from warehouses where code='6000'"))[0].name, 'Kho SG 2'); n++;
+  assert.equal((await q("select count(*)::int c from pg_proc where pronamespace='public'::regnamespace and prosrc like '%ị trí sâu%'"))[0].c, 0); n++;
   const depth = async (rack: string) => (await q("select count(*)::int l, sum(depth)::int b from lanes where wh='6000' and rack=$1", [rack]))[0];
   assert.deepEqual([await depth("PW-A-03"), await depth("PW-B-02"), await depth("PL-B-01")], [{ l: 42, b: 252 }, { l: 44, b: 644 }, { l: 18, b: 54 }]); n++;
   await fails("fn_assign_slots", [admin, "6000", j([{ lane: "PL-E-01-05", sku: "T-A" }])], /Không có ô/);
@@ -100,7 +102,7 @@ try {
   const mv = (u: number, from: string, lane: string, depth: number, o: Partial<{ sku: string; lot: string; pallets: number; loose: number; all: boolean; id: string }> = {}) =>
     [u, "8000", from, o.sku ?? "T-A", o.lot ?? "N1", lane, depth, o.pallets ?? 1, o.loose ?? 0, o.all ?? false, o.id ?? randomUUID()];
   await fails("fn_putaway", recv(qc, "PW-G-01-02", 14), /không có quyền/);
-  await fails("fn_putaway", recv(staff, "PW-G-01-02", 99), /Vị trí sâu/);
+  await fails("fn_putaway", recv(staff, "PW-G-01-02", 99), /Vị trí ô/);
   await fails("fn_putaway", recv(staff, "QT-HOAN", 1), /biệt trữ/);
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 14, { exp: "2020-01-01" }), /hết hạn/);
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 14, { mfg: "2999-01-01", exp: "2999-02-01" }), /sản xuất không hợp lệ/);

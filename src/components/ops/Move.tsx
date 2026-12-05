@@ -23,7 +23,7 @@ export function Move({ initial }: { initial?: string }) {
       if (!l.can.move) throw new Error("Bạn không có quyền chuyển hàng");
       if (t.wh !== wh) setWh(t.wh);
       reset(); setSrc(l);
-      // Quét đúng tem vị trí sâu có 1 dòng hàng thì chọn luôn.
+      // Quét đúng tem vị trí ô có 1 dòng hàng thì chọn luôn.
       const at = l.items.filter((i) => i.bin === t.code);
       if (at.length === 1) setItem(at[0]);
     } catch (e) { setErr((e as Error).message); }
@@ -59,7 +59,7 @@ export function Move({ initial }: { initial?: string }) {
       {src.items.map((i) => <button key={i.bin + i.sku + i.lot} className="item" onClick={() => { setItem(i); setErr(""); }}><ItemText i={i} /></button>)}
     </> : <>
       <div className="card"><ItemText i={item} /><button className="btn alt wide" style={{ marginTop: 8 }} onClick={() => { setItem(undefined); setDst(undefined); }}>Chọn hàng khác</button></div>
-      <div className="card"><label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Chuyển hết số tại vị trí sâu {two(item.depth)}</label>
+      <div className="card"><label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Chuyển hết số tại vị trí ô {two(item.depth)}</label>
         {!all && <QtyFields id="m" pallets={pallets} loose={loose} per={item.perPallet} onPallets={setPallets} onLoose={setLoose} />}</div>
       {!dst ? <><LaneScan key="dst" wh={src.wh} label="Quét ô đến" onScan={openDst} /><Suggest wh={src.wh} sku={item.sku} lot={item.lot} pick={openDst} /></> : <>
         <LaneHead l={dst} title="Ô đến" />

@@ -11,7 +11,7 @@ import { LaneScan } from "./LaneScan";
 import { SkuName } from "./SkuName";
 import { ItemText, LaneHead, loadLane, two, useInitial, useLockWh, useTag, Where, type LaneItems } from "./common";
 export const opHref = (office: boolean, op: string, tag: string, edit = false) => (office ? `/office/ops?do=${op}&` : `/mobile/${op}?`) + `lane=${encodeURIComponent(tag)}${edit ? "&edit=1" : ""}`;
-/** Thông tin một ô: xem hàng, gán mã cố định, khóa ô hỏng, đánh dấu sát cột, đổi số vị trí sâu. */
+/** Thông tin một ô: xem hàng, gán mã cố định, khóa ô hỏng, đánh dấu sát cột, đổi số vị trí ô. */
 export function LaneInfo({ initial }: { initial?: string }) {
   const { wh, setWh } = useWh(), tag = useTag(), office = usePathname().startsWith("/office");
   const [l, setL] = useState<LaneItems>(), [note, setNote] = useState(""), [depth, setDepth] = useState(""), [assign, setAssign] = useState(false);
@@ -51,12 +51,12 @@ export function LaneInfo({ initial }: { initial?: string }) {
       ? <button className="btn wide" disabled={busy} onClick={() => act("lane.lock", { ...at, locked: false }, "Đã mở khóa ô")}>Mở khóa ô</button>
       : <><label className="lb" htmlFor="lockwhy">Lý do khóa</label><input id="lockwhy" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: hỏng nền, đổ pallet" />
         <button className="btn red wide" style={{ marginTop: 8 }} disabled={busy} onClick={() => act("lane.lock", { ...at, locked: true, note }, "Đã khóa ô, ô không nhận thêm hàng")}>Khóa ô</button></>}</div>}
-    {l.can.edit && <div className="card"><h2>Sát cột</h2><p className="m">Bấm vào vị trí sâu để đánh dấu hoặc bỏ đánh dấu.</p>
+    {l.can.edit && <div className="card"><h2>Sát cột</h2><p className="m">Bấm vào vị trí ô để đánh dấu hoặc bỏ đánh dấu.</p>
       <div className="chips">{Array.from({ length: l.depth }, (_, i) => i + 1).map((d) => { const on = l.pillars.includes(d);
         return <button key={d} className={"chip" + (on ? " on" : "")} aria-pressed={on} aria-label={`Sát cột vị trí ${two(d)}`} disabled={busy} onClick={() => act("bin.pillar", { ...at, depth: d, pillar: !on }, `Đã ${on ? "bỏ" : "đánh"} dấu sát cột vị trí ${two(d)}`)}>{two(d)}</button>; })}</div>
-      <label className="lb" htmlFor="ldepth">Số vị trí sâu</label><div className="row nw"><input id="ldepth" inputMode="numeric" value={depth} onChange={(e) => setDepth(e.target.value)} />
-        <button className="btn" disabled={busy} onClick={() => { if (!/^\d+$/.test(depth) || +depth < 1 || +depth > 30) return setErr("Số vị trí sâu phải từ 1 đến 30");
-          if (confirm(`Đổi ô ${l.code} từ ${l.depth} thành ${+depth} vị trí sâu? Nhớ in lại tem ô.`)) act("lane.depth", { ...at, depth: +depth }, "Đã đổi số vị trí sâu, nhớ in lại tem ô"); }}>Lưu</button></div></div>}
+      <label className="lb" htmlFor="ldepth">Số vị trí ô</label><div className="row nw"><input id="ldepth" inputMode="numeric" value={depth} onChange={(e) => setDepth(e.target.value)} />
+        <button className="btn" disabled={busy} onClick={() => { if (!/^\d+$/.test(depth) || +depth < 1 || +depth > 30) return setErr("Số vị trí ô phải từ 1 đến 30");
+          if (confirm(`Đổi ô ${l.code} từ ${l.depth} thành ${+depth} vị trí ô? Nhớ in lại tem ô.`)) act("lane.depth", { ...at, depth: +depth }, "Đã đổi số vị trí ô, nhớ in lại tem ô"); }}>Lưu</button></div></div>}
     <button className="btn alt wide" onClick={() => { setL(undefined); setErr(""); setMsg(""); }}>Quét ô khác</button>
   </>);
 }
