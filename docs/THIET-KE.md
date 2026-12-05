@@ -148,3 +148,8 @@ Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/
 - iPhone / iPad (Safari): Chia sẻ → Thêm vào MH chính.
 - Ứng dụng đã cài mở toàn màn hình vào `/mobile`.
 - Không làm việc ngoại tuyến: `public/sw.js` chỉ hiện trang báo mất mạng, không lưu đệm trang hay dữ liệu kho.
+
+## Tìm hàng theo tên (05/12/2026)
+- Cất hàng, Đếm tồn / Sửa tồn, Gán mã cố định cho ô PL: ô "Tên hàng", gõ từ 2 ký tự, có dấu hoặc không dấu, không cần đúng thứ tự từ; chọn trong danh sách thì mã tự điền.
+- Gõ hoặc quét mã thì tên hiện ra. Sửa tên đã chọn thì mã cũ bị bỏ.
+- Hàm `fn_sku_search` (db/007), tối đa 20 kết quả, quyền `sku.view`.

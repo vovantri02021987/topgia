@@ -6,6 +6,7 @@ import { Err } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { useMapChanged, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
+import { SkuName } from "./SkuName";
 import { depthIn, DepthSelect, isInt, LaneHead, loadLane, Suggest, suggestDepth, useInitial, useLockWh, useRequestId, useTag, Where, type LaneItems } from "./common";
 type Sku = { code: string; name: string; upc: number; uom: string; shelfLife: number | null };
 const BLANK = { lot: "", mfg: "", exp: "", cases: "", loose: "" };
@@ -55,8 +56,8 @@ export function Receive({ initial }: { initial?: string }) {
   }
   return (<>
     {done && <p className="msg" role="status">{done}</p>}
-    {!sku ? <>{dst && <LaneHead l={dst} title="Ô cất" />}<Scanner key="sku" label="Quét hoặc nhập mã hàng mới nhập" onScan={openSku} /></> : <>
-      <div className="card"><div className="m">Mã hàng</div><div className="n">{sku.code}</div><div className="m">{sku.name} · {sku.upc > 1 ? `${fmt(sku.upc)} ${sku.uom}/thùng` : `chưa khai quy đổi thùng, nhập ở ô Số lẻ`}</div>
+    {!sku ? <>{dst && <LaneHead l={dst} title="Ô cất" />}<SkuName onPick={(s) => openSku(s.code)} onType={() => setErr("")} /><Scanner key="sku" label="Hoặc quét / nhập mã hàng mới nhập" onScan={openSku} /></> : <>
+      <div className="card"><div className="m">Tên hàng</div><div className="pname">{sku.name}</div><div className="m">Mã hàng</div><div className="n">{sku.code}</div><div className="m">{sku.upc > 1 ? `${fmt(sku.upc)} ${sku.uom}/thùng` : `chưa khai quy đổi thùng, nhập ở ô Số lẻ`}</div>
         <button className="btn alt wide" style={{ marginTop: 8 }} onClick={() => { setSku(undefined); setDone(""); setErr(""); }}>Đổi mã hàng</button></div>
       <div className="card">
         <label className="lb" htmlFor="source">Nguồn nhập</label><select id="source" value={source} onChange={(e) => setSource(e.target.value)}><option value="FACTORY">Nhà máy</option><option value="OEM">OEM / nhập khẩu</option></select>

@@ -8,6 +8,7 @@ import { Err } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { useHost, useMapChanged, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
+import { SkuName } from "./SkuName";
 import { ItemText, LaneHead, loadLane, two, useInitial, useLockWh, useTag, Where, type LaneItems } from "./common";
 export const opHref = (office: boolean, op: string, tag: string, edit = false) => (office ? `/office/ops?do=${op}&` : `/mobile/${op}?`) + `lane=${encodeURIComponent(tag)}${edit ? "&edit=1" : ""}`;
 /** Thông tin một ô: xem hàng, gán mã cố định, khóa ô hỏng, đánh dấu sát cột, đổi số vị trí sâu. */
@@ -42,7 +43,8 @@ export function LaneInfo({ initial }: { initial?: string }) {
     <div className="card"><h2>Hàng trong ô</h2>{l.items.length ? l.items.map((i) => <div className="line" key={i.bin + i.sku + i.lot}><ItemText i={i} /></div>) : <p className="m">Chưa có hàng trên hệ thống.</p>}</div>
     {l.zone === "PL" && l.can.assign && <div className="card"><h2>Mã hàng cố định</h2><p>{l.sku ? <><b>{l.sku}</b> – {l.skuName}</> : "Chưa gán"}</p>
       {!assign ? <button className="btn alt wide" onClick={() => setAssign(true)}>{l.sku ? "Đổi mã" : "Gán mã"}</button> : <>
-        <Scanner label="Quét hoặc nhập mã hàng cố định" onScan={(sku) => act("slot.assign", { wh: l.wh, rows: [{ lane: l.code, sku }] }, `Đã gán ${sku} cho ô ${l.code}`)} />
+        <SkuName onPick={(s) => confirm(`Gán ${s.code} – ${s.name} cho ô ${l.code}?`) && act("slot.assign", { wh: l.wh, rows: [{ lane: l.code, sku: s.code }] }, `Đã gán ${s.code} cho ô ${l.code}`)} />
+        <Scanner label="Hoặc quét / nhập mã hàng cố định" onScan={(sku) => act("slot.assign", { wh: l.wh, rows: [{ lane: l.code, sku }] }, `Đã gán ${sku} cho ô ${l.code}`)} />
         <button className="btn alt wide" onClick={() => setAssign(false)}>Thôi</button></>}
       {l.sku && <button className="btn alt wide" disabled={busy} onClick={() => confirm(`Bỏ gán ${l.sku} khỏi ô ${l.code}?`) && act("slot.assign", { wh: l.wh, rows: [{ lane: l.code, sku: null }] }, "Đã bỏ gán mã")}>Bỏ gán</button>}</div>}
     {l.can.lock && <div className="card"><h2>Khóa ô hỏng</h2>{l.locked

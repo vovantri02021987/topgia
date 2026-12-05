@@ -23,6 +23,12 @@ try {
   await call("fn_sku_import", [admin, j([{ code: "T-A", name: "Khăn A mới" }, { code: "T-B", name: "Khăn B", pack_spec: "  " }])]);
   assert.deepEqual((await q("select pack_spec p from skus where code in ('T-A','T-B') order by code")).map((r) => r.p), ["Lên chuyền", "Dán đơn"], "lưu quy cách đóng gói; nạp lại để trống thì giữ giá trị cũ"); n++;
   assert.deepEqual((await call("fn_sku_list", [staff, "lên chuyền", 1])).rows.map((r: { code: string }) => r.code), ["T-A"], "tìm được theo quy cách đóng gói"); n++;
+  const find = async (text: string) => (await call("fn_sku_search", [staff, text])).rows.map((r: { code: string }) => r.code);
+  assert.deepEqual(await find("KHAN a moi"), ["T-A"], "tìm tên không dấu, không phân biệt hoa thường"); n++;
+  assert.deepEqual(await find("mới   KHĂN"), ["T-A"], "có dấu, đảo thứ tự từ, thừa khoảng trắng"); n++;
+  assert.deepEqual(await find("khăn".normalize("NFD") + " b"), ["T-B"], "chữ dạng tổ hợp (dán từ máy Mac)"); n++;
+  assert.equal((await find("t-b"))[0], "T-B", "gõ mã vẫn ra, đúng mã đứng đầu"); n++;
+  assert.deepEqual([await find(""), await find("khong ton tai"), await find("%")], [[], [], []]); n++;
   await fails("fn_sku_import", [staff, j([{ code: "T-C", name: "C" }])], /không có quyền/);
   await call("fn_assign_slots", [admin, "8000", j([{ lane: "pl-e-01-05", sku: "t-a" }])]);
   await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PW-G-01-01", sku: "T-A" }])], /Chỉ gán/);
