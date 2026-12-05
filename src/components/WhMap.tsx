@@ -61,7 +61,9 @@ export function WhMap({ wh, lanes, selected, to, cell, find = "", mini, zoom = 1
       <g pointerEvents="none">{[...racks].map(([r, bs]) => { const b = box(bs); const tall = b.y1 - b.y0 > (b.x1 - b.x0) * 2;
         // Hai dãy đặt lưng nhau: nhãn của dãy dưới/phải đưa ra phía ngoài để không đè lên dãy kia.
         const touch = [...racks.values()].map(box).some((o) => (tall ? o.x1 === b.x0 && o.y0 < b.y1 && o.y1 > b.y0 : o.y1 === b.y0 && o.x0 < b.x1 && o.x1 > b.x0));
-        return <text key={r} className="rk halo" fontSize={0.85} textAnchor="middle" transform={tall ? `translate(${touch ? b.x1 + 0.85 : b.x0 - 0.25} ${(b.y0 + b.y1) / 2}) rotate(-90)` : `translate(${(b.x0 + b.x1) / 2} ${touch ? b.y1 + 0.8 : b.y0 - 0.15})`}>{r}</text>; })}</g>
+        // Dãy sát tường bên trái: nhãn đưa sang phải (lối đi) để không chìm vào tường.
+        const right = touch || cfg.labelRight.includes(r);
+        return <text key={r} className="rk halo" fontSize={0.85} textAnchor="middle" transform={tall ? `translate(${right ? b.x1 + 0.85 : b.x0 - 0.25} ${(b.y0 + b.y1) / 2}) rotate(-90)` : `translate(${(b.x0 + b.x1) / 2} ${touch ? b.y1 + 0.8 : b.y0 - 0.15})`}>{r}</text>; })}</g>
       {tb && <g pointerEvents="none"><rect className="here" x={tb.x0 - 0.6} y={tb.y0 - 0.6} width={tb.x1 - tb.x0 + 1.2} height={tb.y1 - tb.y0 + 1.2} rx={0.6} /><circle className="here" cx={(tb.x0 + tb.x1) / 2} cy={(tb.y0 + tb.y1) / 2} r={vb[2] / 14} /></g>}
     </svg>);
 }

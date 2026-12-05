@@ -167,3 +167,5 @@ Giao diện chọn theo `data-theme` trên `<html>`, đặt bằng script trong 
 ## Lối đi và tên Kho SG 2 (05/12/2026)
 
 Tên hiển thị "Kho SG 2", mã kho vẫn là 6000 (db/009). Thêm lối đi theo vùng anh Trí khoanh (src/lib/sg2-marks.ts): cột x 8–10; ngang giữa PW-A-02 và PW-A-05; dọc giữa PW-B-01 và PW-B-02; ngang giữa PL-A-05/06 và PL-A-03/04; dọc giữa hai nửa khu PL-A; giữa PL-C-02 và PL-D-01; giữa PL-D-02 và PW-C-01. Không vị trí lưu trữ nào bị ảnh hưởng.
+
+Bổ sung tường bao còn thiếu (ô tô xám không ghi chữ): mép trái, mép trên khu PW-A, mép dưới đoạn x 78–93 và 96–109. "Khu vực để xe" giữ là khu chức năng. Trên giao diện và thông báo, chữ "sâu" đổi thành "ô" (db/010).

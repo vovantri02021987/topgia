@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     keeper.locator("rect[data-lane='PL-A-01-01']").first.click()
     keeper.fill("aside input", "TG-KG01"); keeper.click("aside button:text-is('Lưu')"); expect(keeper.locator("aside [class=msg]")).to_contain_text("Đã lưu")
     keeper.screenshot(path=f"{SHOTS}/map-sg2.png", full_page=True)
-    keeper.locator("svg.map").screenshot(path=f"{SHOTS}/map-sg2-loi-di.png")
+    full = keeper.add_style_tag(content=".maprow{display:block!important}.maprow aside{display:none}.mapbox{max-height:none!important;overflow:visible!important}svg.map{max-height:none!important;width:1300px!important}main{max-width:none!important}"); keeper.locator("svg.map").screenshot(path=f"{SHOTS}/map-sg2-loi-di.png"); full.evaluate("e => e.remove()")
     keeper.goto(BASE + "/office/stock"); expect(keeper.get_by_role("heading", name="Tồn kho theo vị trí · Kho SG 2")).to_be_visible()
     expect(keeper.get_by_text("Chưa có tồn")).to_be_visible()
     keeper.goto(BASE + "/office/labels"); keeper.select_option("[aria-label='Dãy']", "PL-A-02"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label svg")).to_have_count(20)

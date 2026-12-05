@@ -2,6 +2,12 @@ import type { Mark } from "./map-types";
 // Sinh từ sheet Sơ đồ của file Layout kho SG2: [loại, tên, x, y, rộng, cao].
 export const SG2_MARKS: Mark[] = [
   ["door", "Cửa", 8, 3, 2, 2],
+  // Tường bao tô xám trong file layout nhưng không ghi chữ.
+  ["wall", "Tường", 0.2, 3, 0.8, 79],
+  ["wall", "Tường", 1, 3, 7, 2],
+  ["wall", "Tường", 10, 3, 8, 2],
+  ["wall", "Tường", 78, 81, 16, 1],
+  ["wall", "Tường", 96, 81, 14, 1],
   ["wall", "Tường", 18, 3, 1, 7],
   ["area", "Khu sản xuất", 19, 3, 15, 7],
   ["aisle", "Lối đi", 34, 3, 2, 70],
@@ -56,7 +62,7 @@ export const SG2_MARKS: Mark[] = [
   ["staging", "Khu xuất hàng OB", 58, 77, 18, 4],
   ["staging", "Khu xuất hàng OB", 78, 77, 16, 4],
   ["staging", "Khu xuất hàng OB", 96, 77, 14, 4],
-  ["wall", "Tường", 1, 81, 7, 1],
+  ["wall", "Tường", 0.2, 81, 7.8, 1],
   ["wall", "Tường", 10, 81, 11, 1],
   ["wall", "Tường", 23, 81, 11, 1],
   ["wall", "Tường", 36, 81, 12, 1],

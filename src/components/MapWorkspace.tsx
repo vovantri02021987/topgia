@@ -53,7 +53,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
     {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
     <div className="maprow"><MapView wh={wh} lanes={data ?? []} selected={view ? sel : marks.from} to={view ? undefined : marks.to} cell={bin} onPick={pick} />
       <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
-        {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí sâu · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn sâu ${bin.slice(-2)}` : ""}</p>
+        {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí ô · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn ô ${bin.slice(-2)}` : ""}</p>
           {lane.locked && <p className="msg bad">Ô đang khóa: {lane.locked}</p>}</>}
         <div className="chips ops" role="group" aria-label="Thao tác tại ô">{tabs.map(([op, t]) => <button type="button" key={op} className={"chip" + (tab.op === op ? " on" : "")} aria-pressed={tab.op === op} onClick={() => go(op)}>{t}</button>)}
           {office && here?.can.qty && <Link className="chip" prefetch={false} href={`/office/moves?q=${lane.code}`}>Thẻ kho</Link>}</div>
