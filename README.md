@@ -1,6 +1,6 @@
 # Topgia WMS
 
-Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000.
+Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000 và kho SG2 (chọn kho ở đầu trang).
 
 - Thiết kế và lộ trình: [docs/THIET-KE.md](docs/THIET-KE.md)
 - Kế hoạch giai đoạn 1: [docs/superpowers/plans/2026-12-04-giai-doan-1.md](docs/superpowers/plans/2026-12-04-giai-doan-1.md)
@@ -11,7 +11,7 @@ Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000.
 |---|---|
 | Đăng nhập, đổi mật khẩu một lần, khóa 15 phút khi sai 5 lần | `/login` |
 | Tiến độ chốt tồn đầu kỳ | `/office` |
-| Sơ đồ 2.089 vị trí (335 ô PL/PW) + ô hàng hoàn `QT-HOAN`, gán mã cố định cho ô PL | `/office/map` |
+| Sơ đồ kho 8000: 2.089 vị trí (335 ô PL/PW) + ô hàng hoàn `QT-HOAN`. Kho SG2: 3.296 vị trí (459 ô, 21 dãy). Gán mã cố định cho ô PL | `/office/map` |
 | Nạp mã hàng (kèm quy cách đóng gói) và gán ô bằng cách dán từ Excel | `/office/skus` |
 | Tem QR đầu ô 100 × 50 mm | `/office/labels` |
 | Đếm tồn trên PDA/điện thoại (kiểm đếm mù) | `/mobile/count` |
@@ -21,6 +21,7 @@ Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000.
 
 ## Quy tắc kho được khóa trong database
 
+- Tem QR ghi `MÃ_KHO:Ô` (ví dụ `SG2:PL-A-01-01`); PDA tự chuyển sang kho in trên tem. Tồn, phiếu đếm, mã gán ô tách theo kho; danh mục mã hàng dùng chung.
 - Mã vị trí `PL-E-01-05-02` = khu · dãy · ô · vị trí sâu (01 sát lối đi). PL, PW xếp 1 tầng pallet.
 - Ô PL chứa tối đa 1 mã hàng; ô đã gán mã chỉ nhận đúng mã đó. Ô PW chứa 1 mã và 1 lô.
 - Sổ tồn và nhật ký không sửa, không xóa được. Tồn không âm.

@@ -2,11 +2,14 @@
 import { useState } from "react";
 import { dmy, dt, fmt, rpc, useRpc } from "@/components/api";
 import { Err, Pager } from "@/components/ui";
+import { useWh } from "@/components/Wh";
+import { WAREHOUSES } from "@/lib/const";
 type C = { id: number; docNo: string; lane: string; at: string; by: string; decider: string | null; note: string | null; systemQty: number; countQty: number; lines: { depth: number; sku: string; lot: string; exp: string; qty: number }[] };
 const TABS = [["SUBMITTED", "Chờ duyệt"], ["APPROVED", "Đã duyệt"], ["REJECTED", "Từ chối"]];
 export default function Counts() {
+  const { wh } = useWh();
   const [status, setStatus] = useState("SUBMITTED"), [page, setPage] = useState(1);
-  const { data, error, reload } = useRpc<{ total: number; rows: C[] }>("count.list", { status, page });
+  const { data, error, reload } = useRpc<{ total: number; rows: C[] }>("count.list", { wh, status, page });
   const [msg, setMsg] = useState(""), [bad, setBad] = useState(""), [busy, setBusy] = useState(false), [notes, setNotes] = useState<Record<number, string>>({});
   async function decide(c: C, approve: boolean) {
     setBusy(true); setMsg(""); setBad("");
@@ -14,7 +17,7 @@ export default function Counts() {
     reload(); setBusy(false);
   }
   return (<>
-    <h1>Duyệt kiểm đếm</h1>
+    <h1>Duyệt kiểm đếm · {WAREHOUSES[wh].name}</h1>
     <div className="row">{TABS.map(([k, t]) => <button key={k} className={"btn" + (k === status ? "" : " alt")} onClick={() => { setStatus(k); setPage(1); }}>{t}</button>)}<button className="btn alt" onClick={reload}>Tải lại</button></div>
     {msg && <p className="msg" role="status">{msg}</p>}<Err e={bad || error} />
     {data?.rows.length === 0 && <p className="m">Không có phiếu.</p>}

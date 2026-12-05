@@ -99,3 +99,14 @@ Tải mục tiêu: 80.000 đơn / 20 giờ (giả định) = 4.000 đơn/giờ =
 
 ## 11. Còn chờ
 Danh mục SKU và gán mã hàng cho ô PL; quy cách quy đổi; layout kho 1000, 4000, 6000; mẫu file xuất từ JST; đo 44 vị trí sát cột; cách ĐVVC quét bàn giao (PDA riêng hay dùng app).
+
+## Kho SG2 (bổ sung 05/12/2026, db/005_kho_sg2.sql)
+
+Nguồn: file "Layout kho SG2 mới.xlsx". 21 dãy, 459 ô, 3.296 vị trí sàn: PW 286 ô / 2.772 vị trí, PL 173 ô / 524 vị trí. Khu A 1.152, B 1.508, C 476, D 160.
+
+Giả định đang áp dụng, cần kho xác nhận:
+
+1. Mã kho `SG2` (chưa gộp với mã 1000/4000/6000).
+2. Quy tắc như kho 8000: PL, PW xếp 1 tầng; ô PL 1 mã cố định; ô PW 1 mã 1 lô; vị trí 01 ở phía đánh số.
+3. PW-A-03 ô Excel G46 đang ghi 01, tạm tính là hàng 42 (252 vị trí; nếu sai còn 246).
+4. File không có khu hàng hoàn/biệt trữ nên SG2 chưa có ô `QT`; chưa đánh dấu vị trí sát cột.

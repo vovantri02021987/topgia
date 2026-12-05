@@ -7,7 +7,7 @@ export function Scanner({ label, onScan }: { label: string; onScan: (code: strin
   const [v, setV] = useState(""), [cam, setCam] = useState(false), [err, setErr] = useState("");
   const last = useRef({ code: "", at: 0 }), cb = useRef(onScan); cb.current = onScan;
   function submit(raw: string) {
-    const code = raw.trim().toUpperCase().replace(/^8000:/, "");
+    const code = raw.trim().toUpperCase();
     if (!code) return;
     if (last.current.code === code && Date.now() - last.current.at < 1500) return;
     last.current = { code, at: Date.now() }; setV(""); navigator.vibrate?.(40); cb.current(code);

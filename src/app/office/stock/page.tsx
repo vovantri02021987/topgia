@@ -2,16 +2,19 @@
 import { useState } from "react";
 import { dmy, downloadCsv, fmt, rpc, useRpc } from "@/components/api";
 import { Err, Pager } from "@/components/ui";
+import { useWh } from "@/components/Wh";
+import { WAREHOUSES } from "@/lib/const";
 type R = { bin: string; sku: string; name: string; lot: string; mfg: string | null; exp: string; qty: number; uom: string; days: number };
 export default function Stock() {
+  const { wh } = useWh();
   const [q, setQ] = useState(""), [page, setPage] = useState(1), [bad, setBad] = useState("");
-  const { data, error } = useRpc<{ total: number; qty: number; rows: R[] }>("stock.list", { q, page });
+  const { data, error } = useRpc<{ total: number; qty: number; rows: R[] }>("stock.list", { wh, q, page });
   return (<>
-    <h1>Tồn kho theo vị trí</h1>
+    <h1>Tồn kho theo vị trí · {WAREHOUSES[wh].name}</h1>
     <div className="row"><input placeholder="Tìm vị trí, mã, tên, lô" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-      <button className="btn alt" onClick={async () => { setBad(""); try { const d = await rpc<{ total: number; rows: R[] }>("stock.list", { q, page: 1, all: true });
+      <button className="btn alt" onClick={async () => { setBad(""); try { const d = await rpc<{ total: number; rows: R[] }>("stock.list", { wh, q, page: 1, all: true });
         if (d.total > d.rows.length) throw new Error("Quá 20.000 dòng, hãy lọc bớt trước khi xuất");
-        downloadCsv("ton-kho-8000.csv", [["Vị trí", "Mã hàng", "Tên", "Lô", "NSX", "HSD", "Số lượng", "ĐVT"], ...d.rows.map((r) => [r.bin, r.sku, r.name, r.lot, dmy(r.mfg), dmy(r.exp), r.qty, r.uom])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button>
+        downloadCsv(`ton-kho-${wh}.csv`, [["Vị trí", "Mã hàng", "Tên", "Lô", "NSX", "HSD", "Số lượng", "ĐVT"], ...d.rows.map((r) => [r.bin, r.sku, r.name, r.lot, dmy(r.mfg), dmy(r.exp), r.qty, r.uom])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button>
       {data && <span className="m">Tổng số lượng: <b>{fmt(data.qty)}</b></span>}</div>
     <Err e={bad || error} />
     <div className="card sc"><table><thead><tr><th>Vị trí</th><th>Mã</th><th>Tên</th><th>Lô</th><th>HSD</th><th className="num">Còn (ngày)</th><th className="num">Số lượng</th></tr></thead>
