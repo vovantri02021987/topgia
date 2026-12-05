@@ -65,3 +65,9 @@ Database: project Neon `topgia-wms` (Singapore). Web: Worker `topgia-wms`. Dùng
 3. Đăng nhập bằng mã `QT01`, đổi mật khẩu, rồi xóa secret `ADMIN_PASSWORD`.
 
 Không commit `.env`, `.dev.vars`, chuỗi kết nối hay mật khẩu.
+
+## Cài lên điện thoại và PDA (05/12/2026)
+- Android / PDA Android (Chrome): nút "Cài ứng dụng" ở màn đăng nhập hoặc cuối màn PDA, hoặc menu ⋮ → Cài đặt ứng dụng.
+- iPhone / iPad (Safari): Chia sẻ → Thêm vào MH chính.
+- Ứng dụng đã cài mở toàn màn hình vào `/mobile`.
+- Không làm việc ngoại tuyến: `public/sw.js` chỉ hiện trang báo mất mạng, không lưu đệm trang hay dữ liệu kho.

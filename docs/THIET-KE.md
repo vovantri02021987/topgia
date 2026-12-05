@@ -143,3 +143,8 @@ Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/
 - Ở các màn quét, "Chọn trên sơ đồ" mở sơ đồ toàn màn hình, chạm rồi bấm xác nhận.
 - Không đổi database và quyền. Nhân viên kho vẫn không thấy số tồn (màu "Có hàng" cũng không hiện với họ).
 
+## Cài lên điện thoại và PDA (05/12/2026)
+- Android / PDA Android (Chrome): nút "Cài ứng dụng" ở màn đăng nhập hoặc cuối màn PDA, hoặc menu ⋮ → Cài đặt ứng dụng.
+- iPhone / iPad (Safari): Chia sẻ → Thêm vào MH chính.
+- Ứng dụng đã cài mở toàn màn hình vào `/mobile`.
+- Không làm việc ngoại tuyến: `public/sw.js` chỉ hiện trang báo mất mạng, không lưu đệm trang hay dữ liệu kho.
