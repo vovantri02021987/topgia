@@ -3,7 +3,8 @@
 --logo-orange:#e88838;--logo-red:#c82828;--logo-teal:#08a888;
 --pl:#f8d0a6;--pw:#ddd0bc;--full:#08a888;--wait:#c82828;--done:#08a888;--locked:#6f6a65;
 --floor:#fcfaf6;--aisle:#eee7da;--lane:#b9a98f;--wall:#2a2623;--area:#e9e4dc;--areaLine:#c9bfb0;--ret:#f6dada;--stage:#fdeedd;--belt:#5c544c;--beltBg:#d8d0c4;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1917;--card:#2a2623;--ink:#f5f1ea;--mute:#bfb5aa;--line:#47403a;--soft:#4a3523;--tealInk:#4fd3b6;--bad:#c83434;
+/* Giao diện tối theo nút Sáng/Tối (data-theme trên <html>). Chỉ áp dụng trên màn hình: bản in luôn dùng bảng màu sáng. */
+@media screen{:root[data-theme=dark]{--bg:#1c1917;--card:#2a2623;--ink:#f5f1ea;--mute:#bfb5aa;--line:#47403a;--soft:#4a3523;--tealInk:#4fd3b6;--bad:#c83434;
 --logo-red:#e24b4b;--logo-teal:#2fc9a8;
 --pl:#7a4f2b;--pw:#5d5348;--full:#14b593;--wait:#ef5350;--done:#14b593;--locked:#a49c94;
 --floor:#221f1c;--aisle:#35302b;--lane:#7d7164;--wall:#f5f1ea;--area:#3a342f;--areaLine:#5a5149;--ret:#4d2a2a;--stage:#43311f;--belt:#d8d0c4;--beltBg:#534a42;color-scheme:dark}}
@@ -55,3 +56,11 @@ button,input,select,textarea{font:inherit;color:var(--ink)}input,select,textarea
 .total{margin-top:8px;display:flex;flex-direction:column;gap:2px}.total .lb{margin:0}.total output{font-size:1.5rem;font-weight:700}
 .labels{display:flex;flex-wrap:wrap;gap:4mm}.label{width:100mm;height:50mm;background:#fff;color:#000;border:1px solid #999;padding:3mm;display:flex;gap:3mm;align-items:center;overflow:hidden}.label svg{width:38mm;height:38mm;flex:none}.label b{font-size:7mm;display:block;line-height:1.15}
 @media print{@page{size:100mm 50mm;margin:0}body{background:#fff}header,header::after,.noprint{display:none!important}main{padding:0;max-width:none}.labels{display:block}.label{border:0;break-after:page;height:49.8mm}.label:last-child{break-after:auto}header+main{margin:0}}
+/* Nút Sáng/Tối ở góc trên bên phải; header và trang đăng nhập chừa chỗ cho nút. */
+.theme{position:absolute;top:8px;right:10px;z-index:5;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.theme:hover{background:var(--soft)}.theme span{display:inline-flex;align-items:center;gap:6px}.theme .to-light{display:none}:root[data-theme=dark] .theme .to-light{display:inline-flex}:root[data-theme=dark] .theme .to-dark{display:none}
+header{padding-right:112px;min-height:61px}
+@media(max-width:700px){header{padding-right:64px}.theme{padding:0;width:44px}.theme b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.login{margin-top:max(4vh,64px)}}
+@media print{.theme{display:none}header{padding-right:0}}
+/* Văn phòng, màn rộng: tài khoản nằm cùng hàng với nút Sáng/Tối, menu xuống hàng dưới. */
+@media screen and (min-width:701px){header.office nav{order:3;flex-basis:100%;margin-right:-94px}header.office .who{margin-left:auto}}

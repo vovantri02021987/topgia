@@ -82,3 +82,7 @@ Không commit `.env`, `.dev.vars`, chuỗi kết nối hay mật khẩu.
 - Số tồn tính bằng thùng/kiện (db/008). `units_per_case` không còn dùng để tính tồn.
 - Mã chưa có quy cách xếp pallet: khóa ô pallet, chỉ nhập thùng/kiện lẻ. Nạp quy cách ở cột "Quy cách xếp pallet" khi nạp danh mục.
 - Ẩn ô Hạn sử dụng, không bắt buộc. Nếu có NSX và mã có khai hạn dùng (ngày) thì hệ thống tự suy ra; không có thì để trống (không xếp FEFO, không cảnh báo cận date cho dòng đó).
+
+## Giao diện Sáng/Tối (05/12/2026)
+
+Nút Sáng/Tối ở góc trên bên phải mọi màn hình (đăng nhập, văn phòng, PDA). Chưa bấm thì theo cài đặt của máy; đã bấm thì nhớ trên trình duyệt/thiết bị đó. Bản in (tem ô, phiếu) luôn dùng bảng màu sáng.
