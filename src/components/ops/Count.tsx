@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import { fmt, rpc } from "@/components/api";
-import { Scanner } from "@/components/Scanner";
 import { Err } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import type { Wh } from "@/lib/const";
-import { isInt, LaneHead, loadLane, two, useInitial, useLockWh, useRequestId, useTag, Where } from "./common";
+import { useMapChanged, useMapDirty, useMapMarks, useMapPick } from "./host";
+import { LaneScan } from "./LaneScan";
+import { depthIn, isInt, LaneHead, loadLane, two, useInitial, useLockWh, useRequestId, useTag, Where } from "./common";
 type Info = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; rev: number; canEdit: boolean };
 type Line = { depth: number; sku: string; lot: string; mfg: string; exp: string; cases: string; loose: string };
 const empty = (sku: string): Line => ({ depth: 1, sku, lot: "", mfg: "", exp: "", cases: "", loose: "" });
@@ -14,7 +15,8 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
   const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
   const [info, setInfo] = useState<Info>(), [lines, setLines] = useState<Line[]>([]), [f, setF] = useState<Line>(empty("")), [kind, setKind] = useState<"COUNT" | "EDIT">("COUNT");
   const [err, setErr] = useState(""), [done, setDone] = useState(""), [busy, setBusy] = useState(false);
-  useLockWh(!!info);
+  const changed = useMapChanged();
+  useLockWh(!!info); useMapMarks(info?.code); useMapDirty(lines.length > 0);
   async function current(i: Info) {
     const l = await loadLane(i.wh, i.code);
     setLines(l.items.map((x) => ({ depth: x.depth, sku: x.sku, lot: x.lot, mfg: x.mfg ?? "", exp: x.exp, cases: String(Math.floor(x.qty! / x.upc)), loose: String(x.qty! % x.upc) })));
@@ -25,11 +27,18 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
     try {
       const t = tag(raw), i = { ...(await rpc<Omit<Info, "wh">>("lane.info", { wh: t.wh, lane: t.code })), wh: t.wh };
       if (t.wh !== wh) setWh(t.wh);
-      setInfo(i); setLines([]); setKind("COUNT"); setF(empty(i.sku ?? "")); req.clear();
+      setInfo(i); setLines([]); setKind("COUNT"); setF({ ...empty(i.sku ?? ""), depth: depthIn(t.code, i.code) || 1 }); req.clear();
       if (load && i.canEdit && !i.pending) await current(i);
     } catch (e) { setErr((e as Error).message); }
   }
   useInitial(initial, (r) => open(r, edit));
+  // Bấm sơ đồ: cùng ô thì chọn vị trí sâu đang đếm, khác ô thì mở ô mới.
+  useMapPick((raw) => {
+    const code = raw.slice(raw.indexOf(":") + 1);
+    if (info && (code === info.code || code.startsWith(info.code + "-"))) { const d = depthIn(code, info.code); if (d) setF((v) => ({ ...v, depth: d })); return; }
+    if (lines.length && !confirm("Bỏ các dòng chưa gửi?")) return;
+    open(raw, edit);
+  });
   function add() {
     setErr("");
     const sku = f.sku.trim().toUpperCase(), lot = f.lot.trim().toUpperCase();
@@ -45,12 +54,12 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
     if (!lines.length && !confirm(`Xác nhận ô ${info!.code} KHÔNG có hàng?`)) return;
     setBusy(true); setErr("");
     const body = { wh: info!.wh, lane: info!.code, rev: info!.rev, kind, lines: lines.map((l) => ({ depth: l.depth, sku: l.sku, lot: l.lot, mfg: l.mfg || null, exp: l.exp, cases: +l.cases || 0, loose: +l.loose || 0 })) };
-    try { const r = await rpc("count.submit", { ...body, requestId: req.of(body) }); setDone(`Đã gửi ${r.docNo} cho ô ${info!.code}. Chờ thủ kho duyệt.`); setInfo(undefined); }
+    try { const r = await rpc("count.submit", { ...body, requestId: req.of(body) }); setDone(`Đã gửi ${r.docNo} cho ô ${info!.code}. Chờ thủ kho duyệt.`); setInfo(undefined); setLines([]); changed(); }
     catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
   const set = (k: keyof Line) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<Scanner label="Quét tem ô cần đếm" onScan={open} /><Err e={err} /></>);
+  if (!info) return (<>{done && <p className="msg" role="status">{done}</p>}<LaneScan wh={wh} label="Quét tem ô cần đếm" onScan={open} /><Err e={err} /></>);
   return (<>
     <LaneHead l={info} />
     <Where wh={info.wh} lane={info.code} open={kind === "COUNT"} />

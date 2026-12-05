@@ -135,3 +135,11 @@ Quy tắc khóa trong database:
 - Chỉ chuyển trong cùng một kho. Chỉ thêm vị trí sâu khi sơ đồ còn chỗ trống; chỉ bớt vị trí trống; đổi xong in lại tem ô.
 
 Chưa gồm: QC đầu vào (giai đoạn 2), chuyển kho 8000 ↔ 6000, hủy/đảo phiếu (sửa sai bằng "Sửa tồn ô").
+
+### Chọn vị trí từ sơ đồ (05/12/2026)
+
+- `/office/map` và `/mobile/map` (tab "Sơ đồ"): bấm một vị trí để xem; các nút Cất hàng, Chuyển hàng, Sửa tồn (hoặc Đếm ô), Sửa ô mở ngay cạnh sơ đồ. Đang thao tác thì cú bấm trên sơ đồ chọn ô đến, ô cất hoặc vị trí sâu.
+- Vị trí đã bấm được chấm đỏ; ô đi viền đậm, ô đến viền đỏ. Màn hình hẹp mở sơ đồ 300%.
+- Ở các màn quét, "Chọn trên sơ đồ" mở sơ đồ toàn màn hình, chạm rồi bấm xác nhận.
+- Không đổi database và quyền. Nhân viên kho vẫn không thấy số tồn (màu "Có hàng" cũng không hiện với họ).
+
