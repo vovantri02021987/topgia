@@ -40,6 +40,8 @@ export const actions: Record<string, ReturnType<typeof act>> = {
     (me, i) => call("fn_move", [me, i.wh, i.fromBin, i.sku, i.lot, i.toLane, i.toDepth, i.pallets, i.loose, i.all, i.requestId])),
   "stock.receive": act(z.object({ wh, lane: code, depth: z.number().int().min(1).max(100), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count, source: z.enum(["FACTORY", "OEM"]), ref: z.string().trim().max(100).default(""), requestId: z.uuid() }),
     (me, i) => call("fn_putaway", [me, i.wh, i.lane, i.depth, i.sku, i.lot, i.mfg, i.exp, i.pallets, i.loose, i.source, i.ref, i.requestId])),
+  "stock.receiveMany": act(z.object({ wh, spots: z.array(z.object({ lane: code, depth: z.number().int().min(1).max(100) })).min(1).max(60), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count, source: z.enum(["FACTORY", "OEM"]), ref: z.string().trim().max(100).default(""), requestId: z.uuid() }),
+    (me, i) => call("fn_putaway_many", [me, i.wh, JSON.stringify(i.spots), i.sku, i.lot, i.mfg, i.exp, i.pallets, i.loose, i.source, i.ref, i.requestId])),
   "movement.list": act(z.object({ wh, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_movement_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
   "count.list": act(z.object({ wh, status: z.enum(["SUBMITTED", "APPROVED", "REJECTED"]), page }), (me, i) => call("fn_count_list", [me, i.wh, i.status, i.page])),
   "count.decide": act(z.object({ id: z.number().int().positive(), approve: z.boolean(), note: z.string().max(500).default("") }), (me, i) => call("fn_count_decide", [me, i.id, i.approve, i.note])),

@@ -93,3 +93,5 @@ details.more{margin-top:6px}details.more>summary{min-height:44px;display:flex;al
 dl.summary{padding:4px 14px;border:2px solid var(--brand);font-size:16px}.summary div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.summary div:last-child{border:0}.summary dt{color:var(--mute);font-size:14px}.summary dd{margin:0}.code{font-size:24px;letter-spacing:.04em}
 .two>.btn{min-height:48px;margin-bottom:8px}
 @media screen{:root[data-theme=dark] .btn.alt.danger{color:#ff8a80}:root[data-theme=dark] .done>div>b{color:var(--tealInk)}}
+
+.chk{display:flex;gap:.5rem;align-items:flex-start;flex-wrap:wrap;margin:.5rem 0;font-weight:600}.chk input{width:1.4rem;height:1.4rem;flex:none}
