@@ -71,7 +71,9 @@ export function LaneHead({ l, title }: { l: { wh: Wh; code: string; zone: string
     <div className="m">{WAREHOUSES[l.wh].name} · {ZONE[l.zone]} · {l.depth} vị trí ô (01 sát lối đi){l.sku ? ` · Ô dành cho ${l.sku} – ${l.skuName}` : ""}</div>
     {l.locked && <p className="msg bad">Ô đang khóa: {l.locked}</p>}</div>);
 }
-export const ItemText = ({ i }: { i: Item }) => <span><b>Ô {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />Lô {i.lot}{i.mfg ? ` · NSX ${dmy(i.mfg)}` : ""}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
+/** Số lô không bắt buộc. */
+export const lotText = (lot: string) => (lot ? `Lô ${lot}` : "Không ghi lô");
+export const ItemText = ({ i }: { i: Item }) => <span><b>Ô {two(i.depth)} · {i.sku}</b><br /><span className="m">{i.name}<br />{lotText(i.lot)}{i.mfg ? ` · NSX ${dmy(i.mfg)}` : ""}</span>{i.qty !== null && <><br /><b>{qtyText(i)}</b></>}</span>;
 /** Lý do không bỏ được hàng vào ô này, "" nếu được. Máy chủ vẫn kiểm tra lại khi lưu. */
 export function laneBlock(l: LaneItems, sku: string | undefined, from?: string) {
   if (l.locked && l.code !== from) return `Ô ${l.code} đang khóa (${l.locked}). Chọn ô khác.`;
@@ -93,7 +95,7 @@ export function suggestDepth(l: LaneItems, sku: string, lot: string) {
 export function DepthSelect({ lane, value, set }: { lane: LaneItems; value: number; set: (n: number) => void }) {
   return (<><label className="lb" htmlFor="todepth">Đặt vào vị trí ô số (01 sát lối đi)</label><select id="todepth" value={value} onChange={(e) => set(+e.target.value)}>{Array.from({ length: lane.depth }, (_, i) => i + 1).map((d) => {
     const has = lane.items.filter((x) => x.depth === d);
-    return <option key={d} value={d}>{two(d)}{has.length ? ` – đang có ${has.map((x) => x.sku + " lô " + x.lot).join(", ")}` : " – trống"}</option>; })}</select></>);
+    return <option key={d} value={d}>{two(d)}{has.length ? ` – đang có ${has.map((x) => x.sku + " " + lotText(x.lot).toLowerCase()).join(", ")}` : " – trống"}</option>; })}</select></>);
 }
 export function Suggest({ wh, sku, lot, pick }: { wh: Wh; sku: string; lot: string; pick: (code: string) => void }) {
   const [rows, setRows] = useState<{ code: string; why: string; free: number }[]>([]);

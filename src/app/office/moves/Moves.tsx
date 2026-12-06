@@ -20,7 +20,7 @@ export function Moves({ initial }: { initial: string }) {
         downloadCsv(`the-kho-${wh}.csv`, [["Thời điểm", "Loại", "Số phiếu", "Vị trí", "Mã hàng", "Tên", "Lô", "Thay đổi", "Tồn sau", "ĐVT", "Ghi chú", "Người thực hiện"], ...d.rows.map((r) => [dt(r.at), TYPE[r.type], r.doc, r.bin, r.sku, r.name, r.lot, r.change, r.after, "thùng/kiện", note(r), r.by])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button></div>
     <Err e={bad || error} />
     <div className="card sc"><table><thead><tr><th>Thời điểm</th><th>Loại</th><th>Số phiếu</th><th>Vị trí</th><th>Mã / lô</th><th className="num">Thay đổi</th><th className="num">Tồn sau</th><th>Người thực hiện</th></tr></thead>
-      <tbody>{data?.rows.map((r) => <tr key={r.id}><td>{dt(r.at)}</td><td>{TYPE[r.type]}<br /><span className="m">{note(r)}</span></td><td>{r.doc}</td><td>{r.bin}</td><td><b>{r.sku}</b><br /><span className="m">{r.name} · lô {r.lot}</span></td>
+      <tbody>{data?.rows.map((r) => <tr key={r.id}><td>{dt(r.at)}</td><td>{TYPE[r.type]}<br /><span className="m">{note(r)}</span></td><td>{r.doc}</td><td>{r.bin}</td><td><b>{r.sku}</b><br /><span className="m">{r.name} · {r.lot ? `lô ${r.lot}` : "không ghi lô"}</span></td>
         <td className="num"><b style={{ color: r.change < 0 ? "var(--bad)" : "var(--tealInk)" }}>{r.change > 0 ? "+" : ""}{fmt(r.change)}</b></td><td className="num">{fmt(r.after)} thùng/kiện</td><td>{r.by}</td></tr>)}</tbody></table>
       {data?.total === 0 && <p className="m">Chưa có biến động.</p>}</div>
     {data && <Pager page={page} total={data.total} size={100} set={setPage} />}

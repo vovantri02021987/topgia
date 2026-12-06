@@ -5,12 +5,12 @@ import { useWh } from "@/components/Wh";
 import { Done, Problem, ProductCard, ProductPick, Steps, Summary } from "./flow";
 import { useHost, useMapChanged, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
-import { depthIn, DepthSelect, laneBlock, loadLane, QtyFields, qtyError, Suggest, suggestDepth, totalQty, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type LaneItems } from "./common";
+import { depthIn, DepthSelect, laneBlock, loadLane, lotText, QtyFields, qtyError, Suggest, suggestDepth, totalQty, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type LaneItems } from "./common";
 type Sku = { code: string; name: string; perPallet: number | null; uom: string; shelfLife: number | null };
 const BLANK = { lot: "", mfg: "", pallets: "", loose: "" };
-const STEPS = ["Hàng gì", "Lô nào, bao nhiêu", "Cất vào ô nào", "Kiểm tra và xác nhận"];
+const STEPS = ["Hàng gì", "Bao nhiêu", "Cất vào ô nào", "Kiểm tra và xác nhận"];
 const SOURCES = [["FACTORY", "Nhà máy"], ["OEM", "OEM / nhập khẩu"]] as const;
-/** Cất hàng mới nhập (nhà máy / OEM): chọn hàng → lô, số lượng → quét ô cất → đọc lại, xác nhận. */
+/** Cất hàng mới nhập (nhà máy / OEM): chọn hàng → số lượng (lô nếu có) → quét ô cất → đọc lại, xác nhận. */
 export function Receive({ initial }: { initial?: string }) {
   const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
   const [sku, setSku] = useState<Sku>(), [f, setF] = useState(BLANK), [source, setSource] = useState<string>("FACTORY"), [ref, setRef] = useState(""), [counted, setCounted] = useState(false);
@@ -40,7 +40,6 @@ export function Receive({ initial }: { initial?: string }) {
   const set = (p: Partial<typeof BLANK>) => { setErr(""); setF({ ...f, ...p }); };
   const lot = f.lot.trim().toUpperCase();
   function next() {
-    if (!lot) return setErr("Nhập số lô in trên thùng hàng");
     const bad = qtyError(f.pallets, f.loose, sku!.perPallet);
     if (bad) return setErr(bad);
     setCounted(true); setErr(""); setDone("");
@@ -62,7 +61,7 @@ export function Receive({ initial }: { initial?: string }) {
   const blocked = dst && sku ? laneBlock(dst, sku.code) : "";
   const mfg = <><label className="lb" htmlFor="rmfg">Ngày sản xuất</label><input id="rmfg" type="date" value={f.mfg} onChange={(e) => set({ mfg: e.target.value })} /></>;
   return (<>
-    {done && <Done>{done}<br /><span className="m">Còn pallet cùng hàng, cùng lô thì nhập tiếp bên dưới.</span></Done>}
+    {done && <Done>{done}<br /><span className="m">Còn pallet cùng hàng thì nhập tiếp bên dưới.</span></Done>}
     <Steps names={STEPS} at={step} />
     {dst && step < 4 && <p className="msg">Sẽ cất vào ô: <b>{dst.code}</b></p>}
     {step === 1 && <><div className="card"><ProductPick auto={!host} onPick={(s) => openSku(s.code)} onError={setErr} /></div><Problem e={err} /></>}
@@ -70,7 +69,7 @@ export function Receive({ initial }: { initial?: string }) {
       <ProductCard code={sku!.code} name={sku!.name} note={sku!.perPallet ? `1 pallet = ${fmt(sku!.perPallet)} ${UNIT}` : "chưa có quy cách pallet"} change={other} />
       <div className="card">
         <span className="lb">Hàng đến từ</span><div className="two choice" role="group" aria-label="Hàng đến từ">{SOURCES.map(([v, t]) => <button type="button" key={v} className={"chip" + (source === v ? " on" : "")} aria-pressed={source === v} onClick={() => setSource(v)}>{t}</button>)}</div>
-        <label className="lb" htmlFor="rlot">Số lô (in trên thùng)</label><input id="rlot" value={f.lot} onChange={(e) => set({ lot: e.target.value })} autoCapitalize="characters" autoComplete="off" />
+        <label className="lb" htmlFor="rlot">Số lô (không bắt buộc)</label><input id="rlot" placeholder="Không thấy số lô thì bỏ trống" value={f.lot} onChange={(e) => set({ lot: e.target.value })} autoCapitalize="characters" autoComplete="off" />
         {sku!.shelfLife && mfg}
         <QtyFields id="r" pallets={f.pallets} loose={f.loose} per={sku!.perPallet} onPallets={(v) => set({ pallets: v })} onLoose={(v) => set({ loose: v })} />
         <details className="more" open={!!ref || (!sku!.shelfLife && !!f.mfg)}><summary>Thêm số phiếu giao{sku!.shelfLife ? "" : ", ngày sản xuất"} (không bắt buộc)</summary>
@@ -78,12 +77,12 @@ export function Receive({ initial }: { initial?: string }) {
       <Problem e={err} />
       <button className="btn wide big" onClick={next}>{dst ? "Tiếp: kiểm tra lại →" : "Tiếp: chọn ô cất →"}</button></>}
     {step === 3 && <>
-      <ProductCard code={sku!.code} name={sku!.name} note={`Lô ${lot} · ${fmt(totalQty(f.pallets, f.loose, sku!.perPallet) ?? 0)} ${UNIT}`} />
+      <ProductCard code={sku!.code} name={sku!.name} note={`${lotText(lot)} · ${fmt(totalQty(f.pallets, f.loose, sku!.perPallet) ?? 0)} ${UNIT}`} />
       <LaneScan key="dst" wh={wh} label="Quét tem ô cất hàng" onScan={openDst} /><Suggest wh={wh} sku={sku!.code} lot={lot} pick={openDst} />
       <Problem e={err} />
-      <button className="btn alt wide" onClick={() => { setCounted(false); setErr(""); }}>← Sửa lô, số lượng</button></>}
+      <button className="btn alt wide" onClick={() => { setCounted(false); setErr(""); }}>← Sửa số lượng</button></>}
     {step === 4 && <>
-      <Summary rows={[["Hàng", <><b>{sku!.name}</b><br /><span className="m">Mã {sku!.code} · Lô {lot}{f.mfg ? ` · NSX ${dmy(f.mfg)}` : ""}</span></>],
+      <Summary rows={[["Hàng", <><b>{sku!.name}</b><br /><span className="m">Mã {sku!.code} · {lotText(lot)}{f.mfg ? ` · NSX ${dmy(f.mfg)}` : ""}</span></>],
         ["Số lượng", <><b>{fmt(totalQty(f.pallets, f.loose, sku!.perPallet) ?? 0)} {UNIT}</b><br /><span className="m">{fmt(+f.pallets || 0)} pallet nguyên + {fmt(+f.loose || 0)} lẻ</span></>],
         ["Từ", SOURCES.find((s) => s[0] === source)![1] + (ref ? ` · phiếu ${ref}` : "")], ["Cất vào", <b className="code">{dst!.code}</b>]]} />
       <div className="card"><DepthSelect lane={dst!} value={depth} set={setDepth} /></div>

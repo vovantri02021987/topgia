@@ -8,6 +8,8 @@ const q = z.string().max(100).default("");
 const code = z.string().trim().min(1).max(40);
 const count = z.number().int().min(0).max(10_000_000);
 const day = z.iso.date();
+/** Số lô không bắt buộc: "" = không ghi lô. */
+const lot = z.string().trim().max(40).default("");
 const wh = z.enum(WH_CODES);
 function act<S extends z.ZodType>(schema: S, run: (me: number, input: z.infer<S>) => Promise<unknown>) { return { schema, run: (me: number, i: unknown) => run(me, i as z.infer<S>) }; }
 
@@ -23,7 +25,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   })).min(1).max(2000) }), (me, i) => call("fn_sku_import", [me, JSON.stringify(i.rows)])),
   "slot.assign": act(z.object({ wh, rows: z.array(z.object({ lane: code, sku: z.string().max(40).nullable() })).min(1).max(600) }), (me, i) => call("fn_assign_slots", [me, i.wh, JSON.stringify(i.rows)])),
   "count.submit": act(z.object({ wh, lane: code, requestId: z.uuid(), lines: z.array(z.object({
-    depth: z.number().int().min(1).max(100), sku: code, lot: z.string().trim().min(1).max(40), mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count,
+    depth: z.number().int().min(1).max(100), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count,
   })).max(100), rev: z.number().int().min(0).optional(), kind: z.enum(["COUNT", "EDIT"]).default("COUNT") }),
     (me, i) => call("fn_count_submit", [me, i.wh, i.lane, JSON.stringify(i.lines), i.requestId, i.rev ?? null, i.kind])),
   "lane.items": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_items", [me, i.wh, i.lane])),
@@ -33,9 +35,9 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "sku.get": act(z.object({ code }), (me, i) => call("fn_sku_get", [me, i.code])),
   "sku.search": act(z.object({ q: z.string().trim().max(100) }), (me, i) => call("fn_sku_search", [me, i.q])),
   "slot.suggest": act(z.object({ wh, sku: code, lot: z.string().trim().max(40).default("") }), (me, i) => call("fn_slot_suggest", [me, i.wh, i.sku, i.lot])),
-  "stock.move": act(z.object({ wh, fromBin: code, sku: code, lot: code, toLane: code, toDepth: z.number().int().min(1).max(100), pallets: count, loose: count, all: z.boolean(), requestId: z.uuid() }),
+  "stock.move": act(z.object({ wh, fromBin: code, sku: code, lot, toLane: code, toDepth: z.number().int().min(1).max(100), pallets: count, loose: count, all: z.boolean(), requestId: z.uuid() }),
     (me, i) => call("fn_move", [me, i.wh, i.fromBin, i.sku, i.lot, i.toLane, i.toDepth, i.pallets, i.loose, i.all, i.requestId])),
-  "stock.receive": act(z.object({ wh, lane: code, depth: z.number().int().min(1).max(100), sku: code, lot: code, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count, source: z.enum(["FACTORY", "OEM"]), ref: z.string().trim().max(100).default(""), requestId: z.uuid() }),
+  "stock.receive": act(z.object({ wh, lane: code, depth: z.number().int().min(1).max(100), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count, source: z.enum(["FACTORY", "OEM"]), ref: z.string().trim().max(100).default(""), requestId: z.uuid() }),
     (me, i) => call("fn_putaway", [me, i.wh, i.lane, i.depth, i.sku, i.lot, i.mfg, i.exp, i.pallets, i.loose, i.source, i.ref, i.requestId])),
   "movement.list": act(z.object({ wh, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_movement_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
   "count.list": act(z.object({ wh, status: z.enum(["SUBMITTED", "APPROVED", "REJECTED"]), page }), (me, i) => call("fn_count_list", [me, i.wh, i.status, i.page])),

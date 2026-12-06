@@ -59,7 +59,7 @@ export function Stocktake({ id }: { id: number }) {
         <td>{STATE[r.state]}{r.rounds > 1 && <span className="m"> · lần {r.rounds}</span>}{r.state === "RECOUNT" && <div className="m">{r.note}</div>}</td>
         <td style={result(r) === "Lệch" ? { color: "var(--bad)", fontWeight: 700 } : undefined}>{result(r)}</td>
         <td>{r.by}{r.at && <div className="m">{dt(r.at)}</div>}</td>
-        <td>{r.state !== "RECOUNT" && r.lines?.map((l) => <div key={l.depth + l.sku + l.lot}>Ô {String(l.depth).padStart(2, "0")} · {l.sku} · lô {l.lot}: {fmt(l.system)} → {fmt(l.count)} <b>({l.count > l.system ? "+" : ""}{fmt(l.count - l.system)})</b></div>)}</td>
+        <td>{r.state !== "RECOUNT" && r.lines?.map((l) => <div key={l.depth + l.sku + l.lot}>Ô {String(l.depth).padStart(2, "0")} · {l.sku} · {l.lot ? `lô ${l.lot}` : "không ghi lô"}: {fmt(l.system)} → {fmt(l.count)} <b>({l.count > l.system ? "+" : ""}{fmt(l.count - l.system)})</b></div>)}</td>
         {open && d.canApprove && <td>{r.state === "PENDING" && (r.byId === d.me ? <span className="m">Bạn đếm, người khác duyệt</span> : <div className="row" style={{ margin: 0 }}><button className="btn" disabled={busy} onClick={() => decide(r, true)}>Duyệt</button><input aria-label={"Lý do đếm lại " + r.lane} placeholder="Lý do đếm lại" value={notes[r.lane] ?? ""} onChange={(e) => setNotes({ ...notes, [r.lane]: e.target.value })} /><button className="btn red" disabled={busy || !notes[r.lane]?.trim()} onClick={() => decide(r, false)}>Đếm lại</button></div>)}</td>}
       </tr>)}</tbody></table>{rows.length === 0 && <p className="m">Không có ô nào theo bộ lọc.</p>}</div>
     <Pager page={page} total={rows.length} size={SIZE} set={setPage} />

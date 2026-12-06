@@ -5,7 +5,7 @@ import { useWh } from "@/components/Wh";
 import { Done, Problem, ProductCard, Steps, Summary } from "./flow";
 import { useMapChanged, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
-import { depthIn, DepthSelect, ItemText, laneBlock, LaneHead, loadLane, QtyFields, qtyError, qtyText, Suggest, suggestDepth, totalQty, two, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type Item, type LaneItems } from "./common";
+import { lotText, depthIn, DepthSelect, ItemText, laneBlock, LaneHead, loadLane, QtyFields, qtyError, qtyText, Suggest, suggestDepth, totalQty, two, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type Item, type LaneItems } from "./common";
 type Result = { docNo: string; qty: number | null; to: string; fefo?: { lane: string; lot: string; exp: string } | null };
 const STEPS = ["Lấy hàng ở ô nào", "Lấy bao nhiêu", "Bỏ vào ô nào", "Kiểm tra và xác nhận"];
 /** Chuyển vị trí / châm hàng: quét ô lấy → hàng và số lượng → quét ô đến → đọc lại, xác nhận. */
@@ -56,7 +56,7 @@ export function Move({ initial }: { initial?: string }) {
   }
   if (!src) return (<>
     {done && <Done>Đã chuyển · {done.docNo}<br />Đến {done.to}{done.qty !== null ? ` · số lượng ${fmt(done.qty)} ${UNIT}` : ""}
-      {done.fefo && <><br />Lưu ý FEFO: ô {done.fefo.lane} còn lô {done.fefo.lot} hạn sớm hơn ({dmy(done.fefo.exp)}).</>}</Done>}
+      {done.fefo && <><br />Lưu ý FEFO: ô {done.fefo.lane} còn {done.fefo.lot ? `lô ${done.fefo.lot}` : "hàng không ghi lô"} hạn sớm hơn ({dmy(done.fefo.exp)}).</>}</Done>}
     <Steps names={STEPS} at={1} /><LaneScan key="src" wh={wh} label="Quét tem ô lấy hàng" onScan={openSrc} /><Problem e={err} /></>);
   const step = !item || !counted ? 2 : !dst ? 3 : 4;
   const amount = !item ? "" : all ? (item.qty === null ? `Lấy HẾT hàng ở vị trí ô ${two(item.depth)}` : `Lấy HẾT: ${qtyText(item)}`)
@@ -70,7 +70,7 @@ export function Move({ initial }: { initial?: string }) {
       {src.items.map((i) => <button key={i.bin + i.sku + i.lot} className="item" onClick={() => choose(i)}><ItemText i={i} /></button>)}
       <Problem e={err} />
     </> : step === 2 ? <>
-      <ProductCard code={item.sku} name={item.name} note={`Lô ${item.lot} · vị trí ô ${two(item.depth)}${item.qty !== null ? ` · đang có ${qtyText(item)}` : ""}`} change={src.items.length > 1 ? () => choose() : undefined} />
+      <ProductCard code={item.sku} name={item.name} note={`${lotText(item.lot)} · vị trí ô ${two(item.depth)}${item.qty !== null ? ` · đang có ${qtyText(item)}` : ""}`} change={src.items.length > 1 ? () => choose() : undefined} />
       <div className="card"><QtyFields id="m" pallets={pallets} loose={loose} per={item.perPallet} onPallets={(v) => { setPallets(v); setErr(""); }} onLoose={(v) => { setLoose(v); setErr(""); }} /></div>
       {dst && <p className="msg">Đã chọn ô đến: {dst.code}</p>}
       <Problem e={err} />
@@ -82,7 +82,7 @@ export function Move({ initial }: { initial?: string }) {
       <Problem e={err} />
       <button className="btn alt wide" onClick={() => { setCounted(false); setErr(""); }}>← Sửa số lượng</button>
     </> : <>
-      <Summary rows={[["Hàng", <><b>{item.name}</b><br /><span className="m">Mã {item.sku} · Lô {item.lot}</span></>], ["Số lượng", <b>{amount}</b>],
+      <Summary rows={[["Hàng", <><b>{item.name}</b><br /><span className="m">Mã {item.sku} · {lotText(item.lot)}</span></>], ["Số lượng", <b>{amount}</b>],
         ["Lấy ở", <><b className="code">{src.code}</b><br /><span className="m">vị trí ô {two(item.depth)}</span></>], ["Bỏ vào", <b className="code">{dst!.code}</b>]]} />
       <div className="card"><DepthSelect lane={dst!} value={depth} set={setDepth} /></div>
       <Where wh={dst!.wh} lane={dst!.code} open={false} />

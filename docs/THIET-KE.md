@@ -189,3 +189,9 @@ Mục tiêu: lao động phổ thông làm đúng ngay lần đầu. Không đ�
 - Báo ô trống tách khỏi nút gửi và có màn hỏi lại.
 - Ô đến bị khóa, đang chờ duyệt hoặc sai mã hàng cố định bị báo ngay lúc quét (máy chủ vẫn kiểm tra lại khi lưu).
 - Ngày sản xuất, số phiếu giao: mục "không bắt buộc" (ngày sản xuất hiện sẵn nếu mã có hạn dùng theo ngày).
+
+## Số lô không bắt buộc (06/12/2026, migration 012)
+- Đếm hàng và Cất hàng mới: ô "Số lô (không bắt buộc)", bỏ trống được. Màn hình ghi "Không ghi lô"; bảng và file xuất để "—" hoặc trống.
+- Đếm mù bỏ trống số lô: máy chủ giữ số lô (kèm NSX/HSD) đang ghi của đúng mã hàng trong ô, khi chỉ có đúng 1 lô và người đếm không ghi lô nào cho mã đó trong phiếu. Không đủ chắc thì lưu là không ghi lô và phiếu hiện lệch để người duyệt xem.
+- Sửa tồn trực tiếp: giữ đúng như người sửa nhập.
+- Ô PW vẫn chỉ chứa 1 mã và 1 lô; "không ghi lô" được tính là khác với lô có số.
