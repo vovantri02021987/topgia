@@ -35,14 +35,14 @@ try {
   await fails("fn_sku_import", [staff, j([{ code: "T-C", name: "C" }])], /không có quyền/);
   await call("fn_assign_slots", [admin, "8000", j([{ lane: "pl-e-01-05", sku: "t-a" }])]);
   await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PW-G-01-01", sku: "T-A" }])], /Chỉ gán/);
-  await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PL-H-03-01", sku: "T-A" }])], /Không có ô/);
+  await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PL-H-03-01", sku: "T-A" }])], /Không có hàng/);
   const L = (o: object) => ({ depth: 1, sku: "T-A", lot: "l1", exp: "2028-01-01", pallets: 2, loose: 3, ...o });
   const submit = (u: number, lane: string, lines: object[], id = randomUUID()) => [u, "8000", lane, j(lines), id];
-  await fails("fn_count_submit", submit(staff, "PL-XX", [L({})]), /Không có ô/);
+  await fails("fn_count_submit", submit(staff, "PL-XX", [L({})]), /Không có hàng/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ sku: "T-B" })]), /chỉ được chứa/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-06", [L({}), L({ depth: 2, sku: "T-B" })]), /tối đa 1 mã/);
   await fails("fn_count_submit", submit(staff, "PW-G-01-01", [L({}), L({ depth: 2, lot: "L2" })]), /1 lô/);
-  await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ depth: 4 })]), /Vị trí ô/);
+  await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ depth: 4 })]), /Vị trí pallet/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ pallets: 0, loose: 0 })]), /lớn hơn 0/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ pallets: -1, loose: 99 })]), /âm/);
   await fails("fn_count_submit", submit(staff, "PL-E-01-05", [L({ sku: "NOPE" })]), /Không có SKU/);
@@ -69,7 +69,7 @@ try {
   await fails("fn_count_decide", [keeper, a.id, true, null], /đã được xử lý/);
   assert.equal((await call("fn_stock_list", [keeper, "8000", "", 1, 100])).qty, 51); n++;
   await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PL-E-01-05", sku: "T-B" }])], /đang chứa mã hàng khác/);
-  // đếm lại: đổi vị trí sâu và số lượng, rồi đếm ô trống
+  // đếm lại: đổi vị trí sâu và số lượng, rồi đếm hàng trống
   const b = await call("fn_count_submit", submit(staff, "PL-E-01-05", [L({ depth: 2, pallets: 1, loose: 0 })]));
   await call("fn_count_decide", [keeper, b.id, true, null]);
   assert.equal((await call("fn_stock_list", [keeper, "8000", "", 1, 100])).qty, 24); n++;
@@ -93,8 +93,8 @@ try {
   assert.equal((await q("select count(*)::int c from pg_proc where pronamespace='public'::regnamespace and prosrc like '%ị trí sâu%'"))[0].c, 0); n++;
   const depth = async (rack: string) => (await q("select count(*)::int l, sum(depth)::int b from lanes where wh='6000' and rack=$1", [rack]))[0];
   assert.deepEqual([await depth("PW-A-03"), await depth("PW-B-02"), await depth("PL-B-01")], [{ l: 42, b: 252 }, { l: 44, b: 644 }, { l: 18, b: 54 }]); n++;
-  await fails("fn_assign_slots", [admin, "6000", j([{ lane: "PL-E-01-05", sku: "T-A" }])], /Không có ô/);
-  await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PL-A-01-01", sku: "T-A" }])], /Không có ô/);
+  await fails("fn_assign_slots", [admin, "6000", j([{ lane: "PL-E-01-05", sku: "T-A" }])], /Không có hàng/);
+  await fails("fn_assign_slots", [admin, "8000", j([{ lane: "PL-A-01-01", sku: "T-A" }])], /Không có hàng/);
   await call("fn_assign_slots", [admin, "6000", j([{ lane: "PL-A-01-01", sku: "T-A" }])]);
   const s = await call("fn_count_submit", [staff, "6000", "PL-A-01-01", j([L({ depth: 2 })]), randomUUID()]);
   await call("fn_count_decide", [keeper, s.id, true, null]);
@@ -103,7 +103,7 @@ try {
   assert.equal((await q("select data->>'wh' w from audit_logs where action='SLOT_ASSIGN' order by id desc limit 1"))[0].w, "6000"); n++;
   assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
   assert.equal((await call("fn_labels", [admin, "6000", "PL-A-02"])).length, 20); n++;
-  // chuyển vị trí, cất hàng mới nhập, sửa ô, sửa tồn, thẻ kho
+  // chuyển vị trí, cất hàng mới nhập, sửa hàng, sửa tồn, thẻ kho
   const lead = await user("T-LEAD", "LEAD"), qc = await user("T-QC", "QC");
   const items = (u: number, lane: string) => call("fn_lane_items", [u, "8000", lane]);
   const recv = (u: number, lane: string, depth: number, o: Partial<{ sku: string; lot: string; mfg: string | null; exp: string; pallets: number; loose: number; source: string; id: string }> = {}) =>
@@ -111,7 +111,7 @@ try {
   const mv = (u: number, from: string, lane: string, depth: number, o: Partial<{ sku: string; lot: string; pallets: number; loose: number; all: boolean; id: string }> = {}) =>
     [u, "8000", from, o.sku ?? "T-A", o.lot ?? "N1", lane, depth, o.pallets ?? 1, o.loose ?? 0, o.all ?? false, o.id ?? randomUUID()];
   await fails("fn_putaway", recv(qc, "PW-G-01-02", 14), /không có quyền/);
-  await fails("fn_putaway", recv(staff, "PW-G-01-02", 99), /Vị trí ô/);
+  await fails("fn_putaway", recv(staff, "PW-G-01-02", 99), /Vị trí pallet/);
   await fails("fn_putaway", recv(staff, "QT-HOAN", 1), /biệt trữ/);
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 14, { exp: "2020-01-01" }), /hết hạn/);
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 14, { mfg: "2999-01-01", exp: "2999-02-01" }), /sản xuất không hợp lệ/);
@@ -137,7 +137,7 @@ try {
   assert.equal(m1.qty, null, "không trả số lượng cho người đếm mù"); assert.equal(m1.to, "PL-E-01-05-02"); n++;
   assert.equal((await call("fn_move", mv(staff, FROM, "PL-E-01-05", 2, { pallets: 3, loose: 1, id: mid }))).repeat, true); n++;
   assert.deepEqual([(await items(keeper, "PL-E-01-05")).items[0].qty, (await items(keeper, "PW-G-01-02")).items[0].qty], [73, 167]); n++;
-  // gợi ý ô và nhắc FEFO
+  // gợi ý hàng và nhắc FEFO
   await call("fn_putaway", recv(staff, "PW-G-01-03", 14, { lot: "OLD", exp: "2027-06-01" }));
   const sug = await call("fn_slot_suggest", [staff, "8000", "t-a", "n1"]);
   assert.deepEqual([sug[0].code, sug.some((x: { code: string; free: number }) => x.code === "PW-G-01-02" && x.free === 13)], ["PL-E-01-05", true]); n++;
@@ -146,23 +146,23 @@ try {
   // PL: không trộn mã
   await call("fn_putaway", recv(staff, "PL-E-01-07", 1, { sku: "T-B", lot: "B1" }));
   await fails("fn_move", mv(staff, "PL-E-01-07-01", "PL-E-01-05", 1, { sku: "T-B", lot: "B1" }), /chỉ được chứa/);
-  // khóa ô
+  // khóa hàng
   await fails("fn_lane_lock", [staff, "8000", "PL-E-01-07", true, "x"], /không có quyền/);
   await fails("fn_lane_lock", [lead, "8000", "PL-E-01-07", true, " "], /lý do/);
   const capPL = async (wh = "8000", zone = "PL") => (await call("fn_capacity", [keeper])).find((x: { wh: string; zone: string }) => x.wh === wh && x.zone === zone);
   const sum = (x: { occupied: number; empty: number; locked: number }) => x.occupied + x.empty + x.locked;
   const b0 = await capPL();
   assert.equal(b0.bins, 549); assert.equal(sum(b0), 549); assert.equal((await capPL("8000", "PW")).bins, 1540); n += 3;
-  assert.equal(await call("fn_capacity", [staff]), null, "nhân viên đếm mù không thấy ô trống hay đầy"); n++;
+  assert.equal(await call("fn_capacity", [staff]), null, "nhân viên đếm mù không thấy hàng trống hay đầy"); n++;
   const occ = (await q("select count(*)::int c from stock s join bins b on b.wh=s.wh and b.code=s.bin_code join lanes l on l.wh=b.wh and l.code=b.lane_code where l.wh='8000' and l.zone='PL' and l.locked_note is null"))[0].c;
   assert.equal(b0.occupied, occ, "KPI có hàng khớp tồn thực"); n++;
   await call("fn_lane_lock", [lead, "8000", "PL-E-01-07", true, "hỏng nền"]);
   const dep = (await q("select depth d from lanes where wh='8000' and code='PL-E-01-07'"))[0].d;
   const b1 = await capPL();
-  assert.equal(b1.locked, b0.locked + dep); assert.equal(sum(b1), 549, "khóa ô: chuyển từ có hàng/trống sang đang khóa"); n += 2;
+  assert.equal(b1.locked, b0.locked + dep); assert.equal(sum(b1), 549, "khóa hàng: chuyển từ có hàng/trống sang đang khóa"); n += 2;
   await fails("fn_putaway", recv(staff, "PL-E-01-07", 2, { sku: "T-B", lot: "B1" }), /đang khóa/);
   await call("fn_move", mv(staff, "PL-E-01-07-01", "PL-E-01-08", 1, { sku: "T-B", lot: "B1", all: true }));
-  assert.equal((await items(keeper, "PL-E-01-07")).items.length, 0, "ô khóa vẫn lấy hàng ra được"); n++;
+  assert.equal((await items(keeper, "PL-E-01-07")).items.length, 0, "hàng khóa vẫn lấy hàng ra được"); n++;
   await fails("fn_move", mv(staff, "PL-E-01-08-01", "PL-E-01-07", 1, { sku: "T-B", lot: "B1" }), /đang khóa/);
   assert.equal((await call("fn_map", [staff, "8000"])).find((l: { code: string }) => l.code === "PL-E-01-07").locked, "hỏng nền"); n++;
   await call("fn_lane_lock", [lead, "8000", "PL-E-01-07", false, ""]);
@@ -182,7 +182,7 @@ try {
   assert.equal((await call("fn_count_list", [keeper, "8000", "SUBMITTED", 1])).rows.find((x: { id: number }) => x.id === ed.id).kind, "EDIT"); n++;
   await call("fn_count_decide", [keeper, ed.id, true, null]);
   assert.deepEqual((await items(keeper, "PL-E-01-08")).items.map((x: { qty: number }) => x.qty), [7]); n++;
-  assert.equal((await q("select count(*)::int c from stock_movements where bin_code like 'PL-E-01-08%' and type='OPENING'"))[0].c, 0, "ô đã có biến động thì lần duyệt đầu là điều chỉnh"); n++;
+  assert.equal((await q("select count(*)::int c from stock_movements where bin_code like 'PL-E-01-08%' and type='OPENING'"))[0].c, 0, "hàng đã có biến động thì lần duyệt đầu là điều chỉnh"); n++;
   // số vị trí sâu và sát cột
   await fails("fn_lane_depth", [lead, "8000", "PL-E-01-08", 2], /không có quyền/);
   await fails("fn_lane_depth", [keeper, "8000", "PL-E-01-05", 1], /đang có hàng/);
@@ -240,23 +240,23 @@ try {
     await fails("fn_putaway", put("PW-G-01-08", 13, "T-A", "LX", null, 0, 1), /lô khác/);
     await call("fn_move", mv(staff, "PW-G-01-08-14", "PL-E-01-12", 1, { lot: "", pallets: 0, loose: 2 }));
     assert.deepEqual((await rows("PL-E-01-12")).map((r) => [r.l, r.qty]), [["", 2]], "chuyển hàng không ghi lô"); n++;
-    assert.deepEqual((await count("PL-E-01-13", [line({})])).map((r) => r.l), [""], "đếm ô trống, không ghi lô"); n++;
+    assert.deepEqual((await count("PL-E-01-13", [line({})])).map((r) => r.l), [""], "đếm hàng trống, không ghi lô"); n++;
     await count("PL-E-01-14", [line({ lot: "AA", mfg: "2026-01-10" })]);
     assert.deepEqual((await count("PL-E-01-14", [line({ loose: 7 })])).map((r) => [r.l, r.qty, r.m]), [["AA", 7, "2026-01-10"]], "đếm mù bỏ trống thì giữ lô và NSX đang ghi"); n++;
     assert.deepEqual((await count("PL-E-01-14", [line({}), line({ depth: 2 })])).map((r) => [r.d, r.l]), [[1, "AA"], [2, "AA"]], "hai dòng trống cùng mã đều giữ lô"); n++;
     assert.deepEqual((await count("PL-E-01-14", [line({}), line({ depth: 2, lot: "BB" })])).map((r) => [r.d, r.l]), [[1, ""], [2, "BB"]], "người đếm có ghi lô khác thì không đoán"); n++;
     await count("PL-E-01-14", [line({ lot: "AA" }), line({ depth: 2, lot: "BB" })]);
-    assert.deepEqual((await count("PL-E-01-14", [line({}), line({ depth: 3 })])).map((r) => [r.d, r.l]), [[1, "AA"], [3, ""]], "đúng vị trí thì giữ lô, ô có 2 lô thì để trống"); n++;
+    assert.deepEqual((await count("PL-E-01-14", [line({}), line({ depth: 3 })])).map((r) => [r.d, r.l]), [[1, "AA"], [3, ""]], "đúng vị trí thì giữ lô, hàng có 2 lô thì để trống"); n++;
     await fails("fn_count_submit", [staff, "8000", "PL-E-01-13", j([line({}), line({})]), randomUUID()], /không ghi/);
     assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
   }
-  // đợt kiểm kê: tạo theo dãy, giao việc, đếm mù, đếm lại, duyệt ô khớp, chốt
+  // đợt kiểm kê: tạo theo dãy, giao việc, đếm mù, đếm lại, duyệt hàng khớp, chốt
   {
     const lead2 = await user("T-LEAD2", "LEAD"), staff2 = await user("T-STAFF2", "STAFF");
     await fails("fn_stocktake_create", [staff, "8000", "x", j(["PL-G-01"])], /không có quyền/);
     await fails("fn_stocktake_create", [keeper, "8000", "x", j([])], /ít nhất một dãy/);
     await fails("fn_stocktake_create", [keeper, "8000", " ", j(["PL-G-01"])], /tên đợt/);
-    await fails("fn_stocktake_create", [keeper, "8000", "x", j(["KHONG"])], /không có ô/);
+    await fails("fn_stocktake_create", [keeper, "8000", "x", j(["KHONG"])], /không có hàng/);
     const lanes = (await q("select code from lanes where wh='8000' and rack='PL-G-01' order by code")).map((r) => r.code as string);
     const [l1, l2, l3, l4] = lanes;
     // tồn có sẵn ở l1 (có NSX) và l2, đếm trước khi vào đợt
@@ -269,7 +269,7 @@ try {
     assert.equal(st.lanes, lanes.length); assert.match(st.docNo, /^KK-/); n++;
     await fails("fn_stocktake_create", [keeper, "8000", "trùng", j(["PL-G-01"])], /chưa chốt/);
     await fails("fn_stocktake_assign", [staff, st.id, j([l1]), staff], /không có quyền/);
-    await fails("fn_stocktake_assign", [keeper, st.id, j(["PL-E-01-05"]), staff], /ít nhất một ô/);
+    await fails("fn_stocktake_assign", [keeper, st.id, j(["PL-E-01-05"]), staff], /ít nhất một hàng/);
     await call("fn_stocktake_assign", [keeper, st.id, j([l1, l2]), staff]);
     const mineTasks = await call("fn_stocktake_tasks", [staff, "8000"]);
     assert.deepEqual([mineTasks.total, mineTasks.mine, mineTasks.rows[0].lane, "system" in mineTasks.rows[0]], [lanes.length, 2, l1, false]); n++;
@@ -280,14 +280,14 @@ try {
     await fails("fn_count_submit", [lead2, "8000", l1, j([same]), randomUUID(), null, "EDIT"], /đếm mù/);
     const k1 = await call("fn_count_submit", blind(l1, staff, [same]));
     const k2 = await call("fn_count_submit", blind(l2, staff, [{ ...same, pallets: 0, loose: 20 }]));
-    await call("fn_count_submit", blind(l3, staff2, [])); // ô trống, chưa từng có tồn = đầu kỳ
+    await call("fn_count_submit", blind(l3, staff2, [])); // hàng trống, chưa từng có tồn = đầu kỳ
     let d = await call("fn_stocktake_get", [keeper, st.id]);
     const at = (lane: string) => d.lanes.find((x: { lane: string }) => x.lane === lane);
     assert.deepEqual([at(l1).state, at(l1).diff, at(l2).diff, at(l3).opening, at(l4).state], ["PENDING", false, true, true, "TODO"]); n++;
     assert.deepEqual(at(l2).lines.map((x: { system: number; count: number }) => [x.system, x.count]), [[24, 20]]); n++;
     await fails("fn_stocktake_get", [staff, st.id], /không có quyền/);
     await fails("fn_stocktake_close", [keeper, st.id, "x"], /chờ duyệt/);
-    // yêu cầu đếm lại ô lệch
+    // yêu cầu đếm lại hàng lệch
     await call("fn_count_decide", [keeper, k2.id, false, "đếm lại lớp trong"]);
     const re = await call("fn_stocktake_tasks", [staff, "8000"]);
     assert.deepEqual([re.rows[0].lane, re.rows[0].recount, re.rows[0].note], [l2, true, "đếm lại lớp trong"]); n++;
@@ -307,7 +307,7 @@ try {
     assert.equal((await call("fn_stocktake_close", [keeper, st.id, "thử"])).left, lanes.length - 4); n++;
     await fails("fn_stocktake_assign", [keeper, st.id, j([l1]), null], /đã chốt/);
     await fails("fn_stocktake_close", [keeper, st.id, "x"], /đã chốt/);
-    // chốt rồi thì ô đếm bình thường trở lại, không gắn vào đợt cũ
+    // chốt rồi thì hàng đếm bình thường trở lại, không gắn vào đợt cũ
     const after = await call("fn_count_submit", blind(l1, staff2, [same]));
     assert.equal((await q("select stocktake_id s from lane_counts where id=$1", [after.id]))[0].s, null); n++;
     await call("fn_count_decide", [keeper, after.id, false, "dọn"]);

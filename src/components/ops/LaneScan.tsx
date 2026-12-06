@@ -17,7 +17,7 @@ export function LaneScan({ wh, label, onScan }: { wh: Wh; label: string; onScan:
     {open && <MapPicker wh={wh} title={label} close={() => setOpen(false)} pick={(t) => { setOpen(false); onScan(t); }} />}
   </>);
 }
-/** Sơ đồ phủ toàn màn hình. Chạm để chọn rồi bấm xác nhận, tránh chạm nhầm ô bên cạnh. */
+/** Sơ đồ phủ toàn màn hình. Chạm để chọn rồi bấm xác nhận, tránh chạm nhầm hàng bên cạnh. */
 function MapPicker({ wh, title, close, pick }: { wh: Wh; title: string; close: () => void; pick: (tag: string) => void }) {
   const { data, error } = useRpc<Lane[]>("map", { wh });
   const [at, setAt] = useState<{ code: string; bin: string }>();

@@ -15,7 +15,7 @@ export function WhSelect() {
   const { wh, setWh, locked } = useWh();
   return <select aria-label="Kho" value={wh} disabled={locked} onChange={(e) => setWh(e.target.value as Wh)}>{WH_CODES.map((c) => <option key={c} value={c}>{WAREHOUSES[c].name}</option>)}</select>;
 }
-/** Đổi kho thì dựng lại trang, không để sót dữ liệu của kho trước. Trang thao tác tự giữ kho của ô đang quét (quét tem kho khác không mất ô). */
+/** Đổi kho thì dựng lại trang, không để sót dữ liệu của kho trước. Trang thao tác tự giữ kho của hàng đang quét (quét tem kho khác không mất hàng). */
 export function WhScope({ children }: { children: React.ReactNode }) {
   const { wh } = useWh(), path = usePathname();
   return <Fragment key={path === "/office/ops" ? "ops" : wh}>{children}</Fragment>;

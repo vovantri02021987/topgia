@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect } from "react";
-/** Khi thao tác nằm cạnh sơ đồ kho: sơ đồ chuyển cú bấm vào đây, thao tác báo lại ô nào cần tô và khi dữ liệu đổi. */
+/** Khi thao tác nằm cạnh sơ đồ kho: sơ đồ chuyển cú bấm vào đây, thao tác báo lại hàng nào cần tô và khi dữ liệu đổi. */
 export type Host = { pick: { current: ((tag: string) => void) | null }; dirty: { current: boolean }; mark: (from?: string, to?: string) => void; changed: () => void };
 const C = createContext<Host | null>(null);
 export const HostProvider = C.Provider;

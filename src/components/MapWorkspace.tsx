@@ -45,7 +45,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   }
   const lane = data?.find((l) => l.code === sel), here = info && info.code === sel ? info : null, view = tab.op === "view";
   const tabs: [Tab, string][] = !here ? [] : ([["view", "Xem", true], ["receive", "Cất hàng", here.can.receive && here.zone !== "QT" && !here.locked], ["move", "Chuyển hàng", here.can.move],
-    ["count", here.can.qty ? "Sửa tồn" : "Đếm ô", here.can.count], ["lane", "Sửa ô", here.can.assign || here.can.lock || here.can.edit]] as const).filter((t) => t[2] || t[0] === tab.op).map((t) => [t[0], t[1]]);
+    ["count", here.can.qty ? "Sửa tồn" : "Đếm hàng", here.can.count], ["lane", "Sửa hàng", here.can.assign || here.can.lock || here.can.edit]] as const).filter((t) => t[2] || t[0] === tab.op).map((t) => [t[0], t[1]]);
   const sees = !!data?.some((l) => l.bins.some((b) => b.q !== null));
   const dots = sees ? [["var(--full)", "Có hàng"], ["var(--pl)", "Chưa có hàng · PL"], ["var(--pw)", "Chưa có hàng · PW"], ["var(--locked)", "Đang khóa"]] : [["var(--pl)", "PL chưa đếm"], ["var(--pw)", "PW chưa đếm"], ["var(--done)", "Đã đếm"], ["var(--locked)", "Đang khóa"]];
   const legend = (<><div className="row">{dots.map(([c, t]) => <span key={t} className="m"><i className="dot" style={{ background: c }} />{t}</span>)}
@@ -56,13 +56,13 @@ export function MapWorkspace({ office }: { office?: boolean }) {
     {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
     <div className="maprow"><MapView wh={wh} lanes={data ?? []} selected={view ? sel : marks.from} to={view ? undefined : marks.to} cell={bin} onPick={pick} />
       <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
-        {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí ô · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn ô ${bin.slice(-2)}` : ""}</p>
-          {lane.locked && <p className="msg bad">Ô đang khóa: {lane.locked}</p>}</>}
-        <div className="chips ops" role="group" aria-label="Thao tác tại ô">{tabs.map(([op, t]) => <button type="button" key={op} className={"chip" + (tab.op === op ? " on" : "")} aria-pressed={tab.op === op} onClick={() => go(op)}>{t}</button>)}
+        {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí pallet · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn vị trí ${bin.slice(-2)}` : ""}</p>
+          {lane.locked && <p className="msg bad">Hàng đang khóa: {lane.locked}</p>}</>}
+        <div className="chips ops" role="group" aria-label="Thao tác tại hàng">{tabs.map(([op, t]) => <button type="button" key={op} className={"chip" + (tab.op === op ? " on" : "")} aria-pressed={tab.op === op} onClick={() => go(op)}>{t}</button>)}
           {office && here?.can.qty && <Link className="chip" prefetch={false} href={`/office/moves?q=${lane.code}`}>Thẻ kho</Link>}</div>
         {view && <>
           {lane.zone === "PL" && here?.can.assign && <form onSubmit={async (e) => { e.preventDefault(); setBad(""); setMsg("");
-            try { await rpc("slot.assign", { wh, rows: [{ lane: lane.code, sku: sku.trim() || null }] }); setMsg("Đã lưu mã gán cho ô"); changed.current(); } catch (x) { setBad((x as Error).message); } }}>
+            try { await rpc("slot.assign", { wh, rows: [{ lane: lane.code, sku: sku.trim() || null }] }); setMsg("Đã lưu mã gán cho hàng"); changed.current(); } catch (x) { setBad((x as Error).message); } }}>
             <label className="lb">Mã hàng cố định</label><div className="row nw"><input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Để trống = bỏ gán" /><button className="btn">Lưu</button></div></form>}
           {msg && <p className="msg">{msg}</p>}
           {here && (here.items.length ? <table><thead><tr><th>Vị trí</th><th>Mã / lô</th>{here.can.qty && <th className="num">SL</th>}</tr></thead><tbody>{here.items.map((s) => <tr key={s.bin + s.sku + s.lot}><td>{s.bin.slice(-2)}</td><td><b>{s.sku}</b><br /><span className="m">{s.name}<br />{s.lot ? `Lô ${s.lot}` : "Không ghi lô"}</span></td>{here.can.qty && <td className="num">{fmt(s.qty!)} thùng/kiện</td>}</tr>)}</tbody></table> : <p className="m">Chưa có tồn.</p>)}

@@ -15,7 +15,7 @@ export function areaGroups(lanes: L[]) {
 export function areaView(wh: Wh, lanes: { zone: string; bins: { x: number | null; y: number | null }[] }[]) {
   const cfg = WAREHOUSES[wh], [vx, vy, vw, vh] = cfg.viewBox.split(" ").map(Number);
   const pts = lanes.flatMap((l) => l.bins.flatMap((b) => (b.x === null ? [] : [[b.x, b.y!, b.x + 1, b.y! + 1]])));
-  // Khu hàng hoàn không chia ô trên mặt bằng: lấy theo hình khu vực.
+  // Khu hàng hoàn không chia hàng trên mặt bằng: lấy theo hình khu vực.
   if (lanes.some((l) => l.zone === "QT")) cfg.marks.filter((m) => m[0] === "return").forEach(([, , x, y, w, h]) => pts.push([x, y, x + w, y + h]));
   if (!pts.length) return null;
   const fit = (lo: number, hi: number, min: number, from: number, len: number) => {

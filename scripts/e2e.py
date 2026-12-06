@@ -60,10 +60,10 @@ with sync_playwright() as pw:
     admin.fill("[aria-label='Danh mục mã hàng']", "Mã SP (gốc)\tTên sản phẩm\tĐVT / quy cách\nTG-KG01\tKhăn giấy rút 3 lớp\tLên chuyền\tGói\t24\t60\t1095\nTG-KT01\tKhẩu trang 4D\t\tHộp\t1\t50\nMASK-02\tKhẩu trang trẻ em")
     admin.click("button:text-is('Nạp')"); expect(admin.locator("[role=status]")).to_contain_text("Đã nạp 3 mã")
     expect(admin.locator("tr", has_text="TG-KG01")).to_contain_text("Lên chuyền")
-    admin.fill("[aria-label='Danh sách gán ô']", "PL-E-01-05\tTG-KG01\nPL-H-03-01\tTG-KG01")
-    admin.click("button:text-is('Gán')"); expect(admin.locator("p[role=alert]")).to_contain_text("Không có ô")
-    admin.fill("[aria-label='Danh sách gán ô']", "PL-E-01-05\tTG-KG01")
-    admin.click("button:text-is('Gán')"); expect(admin.locator("[role=status]")).to_contain_text("Đã gán 1 ô")
+    admin.fill("[aria-label='Danh sách gán hàng']", "PL-E-01-05\tTG-KG01\nPL-H-03-01\tTG-KG01")
+    admin.click("button:text-is('Gán')"); expect(admin.locator("p[role=alert]")).to_contain_text("Không có hàng")
+    admin.fill("[aria-label='Danh sách gán hàng']", "PL-E-01-05\tTG-KG01")
+    admin.click("button:text-is('Gán')"); expect(admin.locator("[role=status]")).to_contain_text("Đã gán 1 hàng")
     keeper_pw = create_user(admin, "TK01", "Thủ kho thử", "KEEPER")
     staff_pw = create_user(admin, "NV01", "Nhân viên thử", "STAFF")
     lead_pw = create_user(admin, "TT01", "Tổ trưởng thử", "LEAD")
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     login(staff, "NV01", staff_pw, NEW)
     def scan(code):
         staff.fill("#scan", code); staff.press("#scan", "Enter")
-    scan("PL-H-03-01"); expect(staff.locator("p[role=alert]")).to_contain_text("Không có ô")
+    scan("PL-H-03-01"); expect(staff.locator("p[role=alert]")).to_contain_text("Không có hàng")
     scan("8000:PL-E-01-05"); expect(staff.get_by_text("PL-E-01-05", exact=True)).to_be_visible()
     expect(staff.locator(".product")).to_contain_text("TG-KG01"); expect(staff.locator(".steps")).to_contain_text("Bước 2/3")
     nxt(staff); expect(staff.locator("p[role=alert]")).to_contain_text("Chạm chọn vị trí")
@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     staff.locator("button", has_text="Gửi phiếu").dblclick()
     expect(staff.locator("[role=status]")).to_contain_text("Đã gửi KD-")
     scan_again = "PL-E-01-05"; staff.wait_for_timeout(1600); scan(scan_again)
-    expect(staff.get_by_text("Ô này đang có phiếu chờ duyệt")).to_be_visible()
+    expect(staff.get_by_text("Hàng này đang có phiếu chờ duyệt")).to_be_visible()
     # quyền: nhân viên kho không xem tài khoản / tồn
     r = staff.evaluate("""async()=>{const f=async a=>{const r=await fetch('/api/rpc/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'',wh:'8000'})});return [r.status,(await r.json()).error]};return [await f('stock.list'),await f('user.list')]}""")
     assert all(s == 400 and "quyền" in m for s, m in r), r
@@ -94,7 +94,7 @@ with sync_playwright() as pw:
         req = urllib.request.Request(BASE + "/api/rpc/overview", data=b"{}", headers={"Content-Type": "application/json", "Origin": origin})
         try: urllib.request.urlopen(req); raise AssertionError("phải bị chặn")
         except urllib.error.HTTPError as e: assert e.code == want, (origin, e.code)
-    # tổ trưởng chỉ xem: không có nút duyệt, không có ô nạp danh mục / gán ô
+    # tổ trưởng chỉ xem: không có nút duyệt, không có hàng nạp danh mục / gán hàng
     lead = page_for(b, viewport={"width": 1366, "height": 850})
     login(lead, "TT01", lead_pw, NEW)
     lead.goto(BASE + "/office/count"); expect(lead.locator("[data-doc]")).to_have_count(1); expect(lead.get_by_text("Bạn chỉ xem được phiếu")).to_be_visible()
@@ -105,7 +105,7 @@ with sync_playwright() as pw:
     # nhân viên kho gõ thẳng địa chỉ văn phòng thì về màn hình PDA
     for path in ("/office", "/office/ops", "/office/skus"):
         staff.goto(BASE + path); staff.wait_for_url("**/mobile/count")
-    staff.goto(BASE + "/mobile/count"); scan("PL-E-01-05"); expect(staff.get_by_text("Ô này đang có phiếu chờ duyệt")).to_be_visible()
+    staff.goto(BASE + "/mobile/count"); scan("PL-E-01-05"); expect(staff.get_by_text("Hàng này đang có phiếu chờ duyệt")).to_be_visible()
     # duyệt
     keeper = page_for(b, viewport={"width": 1366, "height": 850})
     login(keeper, "TK01", keeper_pw, NEW)
@@ -149,7 +149,7 @@ with sync_playwright() as pw:
     expect(keeper.locator(".label").first).to_contain_text("Kho SG 2")
     # PDA đang ở kho 8000, quét tem 6000 thì chuyển kho theo tem
     assert staff.input_value("[aria-label='Kho']") == "8000"
-    staff.click("text=Quét ô khác"); staff.wait_for_timeout(1600)
+    staff.click("text=Quét hàng khác"); staff.wait_for_timeout(1600)
     scan("4000:PL-A-01-01"); expect(staff.locator("p[role=alert]")).to_contain_text("chưa được khai báo")
     scan("6000:PL-A-01-01"); expect(staff.get_by_text("PL-A-01-01", exact=True)).to_be_visible()
     assert staff.input_value("[aria-label='Kho']") == "6000" and staff.is_disabled("[aria-label='Kho']")
@@ -191,8 +191,8 @@ with sync_playwright() as pw:
     staff.goto(BASE + "/mobile/move"); staff.screenshot(path=f"{SHOTS}/chuyen-1-o-lay.png", full_page=True); scan("PW-G-01-01")
     card = staff.locator(".product"); expect(card).to_contain_text("TG-KT01"); expect(card).to_contain_text("Lô KT-01"); expect(card).not_to_contain_text("200")
     staff.fill("#mpallets", "99"); nxt(staff)
-    # gợi ý không liệt kê chính ô đang lấy
-    expect(staff.locator("summary", has_text="Gợi ý ô")).to_be_visible(); expect(staff.locator("details button b:text-is('PW-G-01-01')")).to_have_count(0)
+    # gợi ý không liệt kê chính hàng đang lấy
+    expect(staff.locator("summary", has_text="Gợi ý hàng")).to_be_visible(); expect(staff.locator("details button b:text-is('PW-G-01-01')")).to_have_count(0)
     staff.screenshot(path=f"{SHOTS}/chuyen-3-goi-y.png", full_page=True); scan("PL-E-01-07"); staff.locator("button", has_text="xác nhận chuyển").click()
     expect(staff.locator("p[role=alert]")).to_contain_text("Không đủ hàng")
     staff.click("button:text-is('Sửa số lượng')"); staff.fill("#mpallets", "1"); staff.screenshot(path=f"{SHOTS}/chuyen-2-so-luong.png", full_page=True); nxt(staff)
@@ -202,8 +202,8 @@ with sync_playwright() as pw:
     assert pw2 == pw1, ("PW vẫn còn hàng nên không đổi", pw1, pw2); assert pl1[0] == pl0[0] + 1 and pl1[1] == pl0[1] - 1, ("châm PW sang PL: PL có thêm 1 vị trí", pl0, pl1)
     keeper.screenshot(path=f"{SHOTS}/overview-suc-chua.png", full_page=True)
     staff.goto(BASE + "/mobile/lane"); scan("PL-E-01-07"); expect(staff.locator(".line")).to_contain_text("TG-KT01")
-    expect(staff.get_by_text("Khóa ô hỏng")).to_have_count(0); expect(staff.get_by_role("link", name="Sửa tồn ô")).to_have_count(0)
-    # thủ kho: từ sơ đồ sang sửa thông tin ô
+    expect(staff.get_by_text("Khóa hàng hỏng")).to_have_count(0); expect(staff.get_by_role("link", name="Sửa tồn hàng")).to_have_count(0)
+    # thủ kho: từ sơ đồ sang sửa thông tin hàng
     keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "8000")
     expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(2089)
     expect(keeper.locator("rect[data-lane='PL-E-01-07'][fill='var(--full)']")).to_have_count(1)
@@ -213,19 +213,19 @@ with sync_playwright() as pw:
     keeper.screenshot(path=f"{SHOTS}/map-mau-co-hang.png", full_page=True)
     keeper.locator("rect[data-lane='PL-E-01-07']").first.click(); expect(keeper.locator("aside tbody")).to_contain_text("KT-01")
     keeper.screenshot(path=f"{SHOTS}/map-lane.png")
-    keeper.click("aside >> text=Sửa ô"); expect(keeper.get_by_role("heading", name="Hàng trong ô")).to_be_visible()
+    keeper.click("aside >> text=Sửa hàng"); expect(keeper.get_by_role("heading", name="Hàng hóa trong hàng")).to_be_visible()
     keeper.click("button:text-is('Gán mã')"); keeper.fill("#scan", "TG-KT01"); keeper.press("#scan", "Enter"); expect(keeper.locator("[role=status]")).to_contain_text("Đã gán TG-KT01")
     keeper.click("[aria-label='Sát cột vị trí 02']"); expect(keeper.locator("[aria-label='Sát cột vị trí 02']")).to_have_attribute("aria-pressed", "true")
-    keeper.fill("#lockwhy", "hỏng nền"); keeper.click("button:text-is('Khóa ô')"); expect(keeper.get_by_text("Ô đang khóa: hỏng nền")).to_be_visible()
+    keeper.fill("#lockwhy", "hỏng nền"); keeper.click("button:text-is('Khóa hàng')"); expect(keeper.get_by_text("Hàng đang khóa: hỏng nền")).to_be_visible()
     keeper.screenshot(path=f"{SHOTS}/office-lane.png", full_page=True)
     staff.goto(BASE + "/mobile/receive"); staff.fill("#skuname", "TG-KT01"); staff.press("#skuname", "Enter"); staff.fill("#rlot", "KT-01"); staff.fill("#rloose", "5"); nxt(staff)
     scan("PL-E-01-07"); expect(staff.locator("p[role=alert]")).to_contain_text("đang khóa"); expect(staff.locator("dl.summary")).to_have_count(0)
-    keeper.click("button:text-is('Mở khóa ô')"); expect(keeper.locator("[role=status]")).to_contain_text("Đã mở khóa")
-    # quét tem kho khác trên trang thao tác của web: không mất ô vừa quét
+    keeper.click("button:text-is('Mở khóa hàng')"); expect(keeper.locator("[role=status]")).to_contain_text("Đã mở khóa")
+    # quét tem kho khác trên trang thao tác của web: không mất hàng vừa quét
     keeper.goto(BASE + "/office/ops?do=lane"); keeper.fill("#scan", "6000:PL-A-01-01"); keeper.press("#scan", "Enter")
     expect(keeper.get_by_text("PL-A-01-01", exact=True).first).to_be_visible(); assert keeper.input_value("[aria-label='Kho']") == "6000"
     # sửa tồn trực tiếp trên web, người khác duyệt
-    keeper.goto(BASE + "/office/ops?do=count&lane=8000:PL-E-01-07&edit=1"); expect(keeper.get_by_text("Đang sửa tồn của ô")).to_be_visible()
+    keeper.goto(BASE + "/office/ops?do=count&lane=8000:PL-E-01-07&edit=1"); expect(keeper.get_by_text("Đang sửa tồn của hàng")).to_be_visible()
     keeper.click("button:text-is('Sửa')"); expect(keeper.locator("#pallets")).to_have_value("1"); keeper.fill("#pallets", "0"); keeper.fill("#loose", "45"); nxt(keeper)
     keeper.click("text=Gửi phiếu (1 dòng)"); expect(keeper.locator("[role=status]")).to_contain_text("Đã gửi KD-")
     admin.goto(BASE + "/office/count"); expect(admin.locator("[data-doc]")).to_contain_text("Sửa tồn trực tiếp")
@@ -236,23 +236,23 @@ with sync_playwright() as pw:
     with keeper.expect_download() as dl: keeper.click("text=Xuất CSV")
     assert "CV-" in open(dl.value.path(), encoding="utf-8-sig").read()
     keeper.fill("[aria-label='Tìm trong thẻ kho']", "KHONGCO"); expect(keeper.get_by_text("Chưa có biến động")).to_be_visible()
-    # cập nhật trực tiếp trên sơ đồ: bấm ô nào thao tác ô đó
+    # cập nhật trực tiếp trên sơ đồ: bấm hàng nào thao tác hàng đó
     keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "8000")
     pw = keeper.locator("rect[data-lane='PW-G-01-01']"); pl = keeper.locator("rect[data-lane='PL-E-01-07']"); aside = keeper.locator("aside")
     pw.nth(12).click(); aside.get_by_role("button", name="Cất hàng", exact=True).click()
-    expect(aside).to_contain_text("Sẽ cất vào ô: PW-G-01-01")
+    expect(aside).to_contain_text("Sẽ cất vào hàng: PW-G-01-01")
     keeper.fill("#skuname", "TG-KT01"); keeper.press("#skuname", "Enter"); expect(keeper.locator("#rlot")).to_be_visible()
     keeper.fill("#rlot", "KT-01"); keeper.fill("#rloose", "10")
     pw.nth(11).click(); nxt(keeper); expect(keeper.locator("#todepth")).to_have_value("12")
     keeper.locator("aside button", has_text="xác nhận cất").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã cất 10")
     aside.get_by_role("button", name="Chuyển hàng", exact=True).click(); keeper.fill("#mloose", "4")
-    pl.nth(1).click(); expect(aside).to_contain_text("Đã chọn ô đến: PL-E-01-07"); nxt(keeper); expect(keeper.locator("#todepth")).to_have_value("2")
+    pl.nth(1).click(); expect(aside).to_contain_text("Đã chọn hàng đến: PL-E-01-07"); nxt(keeper); expect(keeper.locator("#todepth")).to_have_value("2")
     expect(keeper.locator("svg.map rect.c.sel.to")).to_have_count(3)
     keeper.screenshot(path=f"{SHOTS}/map-update.png")
     keeper.locator("aside button", has_text="xác nhận chuyển").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã chuyển · CV-")
     aside.get_by_role("button", name="Xem", exact=True).click(); expect(keeper.locator("aside tbody")).to_contain_text("4 thùng/kiện")
-    # sửa tồn trên sơ đồ: bấm vị trí cùng ô để chọn vị trí sâu, đổi thao tác khi còn dòng chưa gửi thì hỏi lại
-    aside.get_by_role("button", name="Sửa tồn", exact=True).click(); expect(keeper.get_by_text("Đang sửa tồn của ô")).to_be_visible()
+    # sửa tồn trên sơ đồ: bấm vị trí cùng hàng để chọn vị trí sâu, đổi thao tác khi còn dòng chưa gửi thì hỏi lại
+    aside.get_by_role("button", name="Sửa tồn", exact=True).click(); expect(keeper.get_by_text("Đang sửa tồn của hàng")).to_be_visible()
     pl.nth(0).click(); expect(keeper.locator("#depth button[aria-pressed=true]")).to_have_text("01")
     expect(keeper.locator("aside .product")).to_contain_text("TG-KT01"); keeper.fill("#lot", "KT-01"); keeper.fill("#loose", "1"); nxt(keeper)
     keeper.locator("aside button", has_text="Gửi phiếu").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã gửi KD-")
@@ -270,11 +270,11 @@ with sync_playwright() as pw:
     staff.screenshot(path=f"{SHOTS}/dem-2-pw.png", full_page=True); nxt(staff)
     expect(staff.locator(".counted")).to_contain_text("Khẩu trang trẻ em"); expect(staff.locator(".counted")).to_contain_text("Không ghi lô")
     staff.screenshot(path=f"{SHOTS}/dem-khong-lo.png", full_page=True)
-    staff.locator("button", has_text="Ô này còn hàng khác").click(); expect(staff.locator("#skuname")).to_be_visible()
+    staff.locator("button", has_text="Hàng này còn hàng hóa khác").click(); expect(staff.locator("#skuname")).to_be_visible()
     staff.locator("button", has_text="Quay lại, bỏ phần đang nhập").click(); expect(staff.locator(".counted")).to_have_count(1)
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang ở màn đếm"
     staff.screenshot(path=f"{SHOTS}/name-count.png", full_page=True)
-    # điện thoại: tab Sơ đồ, và chọn ô từ sơ đồ thay cho quét
+    # điện thoại: tab Sơ đồ, và chọn hàng từ sơ đồ thay cho quét
     staff.goto(BASE + "/mobile/map"); expect(staff.locator(".zoom .m")).to_have_text("300%")
     staff.locator("rect[data-lane='PW-G-01-01']").nth(11).click()
     expect(staff.locator("aside tbody")).to_contain_text("KT-01"); expect(staff.locator("aside tbody")).not_to_contain_text("thùng/kiện")
@@ -285,13 +285,13 @@ with sync_playwright() as pw:
     dlg = staff.get_by_role("dialog"); khu = dlg.get_by_label("Khu vực cập nhật")
     khu.select_option("PL-E"); staff.wait_for_timeout(400); expect(dlg.locator("rect[data-lane^='PW-']")).to_have_count(0); assert dlg.locator("rect[data-lane^='PL-E-']").count() > 0
     assert dlg.locator("rect[data-lane^='PL-F-']").count() == 0; staff.screenshot(path=f"{SHOTS}/khu-pl-e.png")
-    dlg.locator("[aria-label='Tìm ô hoặc mã hàng']").fill("PW-G-01-01"); expect(dlg.get_by_text("Không có trong khu đang chọn")).to_be_visible()
+    dlg.locator("[aria-label='Tìm hàng hoặc mã sản phẩm']").fill("PW-G-01-01"); expect(dlg.get_by_text("Không có trong khu đang chọn")).to_be_visible()
     # nhớ khu đã chọn khi mở lại
     dlg.get_by_role("button", name="Đóng").click(); staff.click("text=Chọn trên sơ đồ"); expect(khu).to_have_value("PL-E")
     khu.select_option("PW"); expect(dlg.locator("rect[data-lane^='PL-']")).to_have_count(0); staff.wait_for_timeout(400); expect(dlg.locator("rect[data-lane^='PW-']").first).to_be_attached(); staff.screenshot(path=f"{SHOTS}/khu-pw.png")
     khu.select_option("QT"); expect(dlg.locator("rect[data-area='QT-HOAN']")).to_have_count(1); expect(dlg.locator("rect[data-lane]")).to_have_count(0); staff.screenshot(path=f"{SHOTS}/khu-qt.png")
     khu.select_option("PW-G"); staff.wait_for_timeout(400); staff.screenshot(path=f"{SHOTS}/khu-pw-g.png")
-    dlg.locator("[aria-label='Tìm ô hoặc mã hàng']").fill("PW-G-01-01")
+    dlg.locator("[aria-label='Tìm hàng hoặc mã sản phẩm']").fill("PW-G-01-01")
     dlg.locator("rect[data-lane='PW-G-01-01']").nth(13).click(); expect(dlg.locator("svg.map circle.cell")).to_have_count(1); staff.screenshot(path=f"{SHOTS}/mobile-picker.png")
     dlg.get_by_role("button", name="Chọn PW-G-01-01-14").click(); expect(staff.locator("#mpallets")).to_be_visible(); expect(staff.get_by_role("dialog")).to_have_count(0)
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang khi chọn trên sơ đồ"
@@ -325,7 +325,7 @@ with sync_playwright() as pw:
     total = int(boss.locator("[data-kpi='Chưa đếm'] .n").inner_text())
     first, second = [boss.locator("tbody tr").nth(i).get_attribute("data-lane") for i in (0, 1)]
     boss.locator("button", has_text="Chọn cả").click(); boss.select_option("[aria-label='Giao cho']", label="Nhân viên thử (NV01)")
-    boss.locator("button", has_text=f"Giao {total} ô").click(); expect(boss.locator("[role=status]")).to_contain_text(f"Đã giao {total} ô")
+    boss.locator("button", has_text=f"Giao {total} hàng").click(); expect(boss.locator("[role=status]")).to_contain_text(f"Đã giao {total} hàng")
     counter = page_for(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     login(counter, "NV01", NEW)
     counter.goto(BASE + "/mobile/count"); expect(counter.locator(".tasks h2")).to_contain_text(f"giao cho bạn {total}")
@@ -333,9 +333,9 @@ with sync_playwright() as pw:
     counter.locator(".task", has_text=first).click(); expect(counter.get_by_text(first, exact=True)).to_be_visible()
     pick(counter, "TG-KT01"); at(counter, "01"); counter.fill("#lot", "=KK1"); counter.fill("#loose", "7"); nxt(counter)
     counter.locator("button", has_text="Gửi phiếu").click(); expect(counter.locator("[role=status]")).to_contain_text("Đã gửi KD-")
-    expect(counter.locator(".tasks h2")).to_contain_text(f"còn {total - 1} ô")
-    counter.locator(".task", has_text=second).click(); counter.locator("button", has_text="Ô này không có hàng").click(); counter.screenshot(path=f"{SHOTS}/dem-o-trong.png", full_page=True); counter.locator("button", has_text="Đúng, ô trống").click()
-    expect(counter.locator(".tasks h2")).to_contain_text(f"còn {total - 2} ô")
+    expect(counter.locator(".tasks h2")).to_contain_text(f"còn {total - 1} hàng")
+    counter.locator(".task", has_text=second).click(); counter.locator("button", has_text="Hàng này không có hàng hóa").click(); counter.screenshot(path=f"{SHOTS}/dem-o-trong.png", full_page=True); counter.locator("button", has_text="Đúng, hàng trống").click()
+    expect(counter.locator(".tasks h2")).to_contain_text(f"còn {total - 2} hàng")
     assert counter.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang ở danh sách việc"
     boss.reload(); expect(boss.locator("[data-kpi='Chờ duyệt'] .n")).to_have_text("2")
     boss.locator(f"[aria-label='Lý do đếm lại {first}']").fill("kiểm tra lại lô"); boss.locator(f"tr[data-lane='{first}'] button", has_text="Đếm lại").click()
@@ -345,27 +345,27 @@ with sync_playwright() as pw:
     counter.locator(".task").first.click(); pick(counter, "TG-KT01"); at(counter, "01"); counter.fill("#lot", "=KK1"); counter.fill("#loose", "8"); nxt(counter)
     counter.locator("button", has_text="Gửi phiếu").click(); expect(counter.locator("[role=status]")).to_contain_text("Đã gửi KD-")
     boss.reload(); boss.locator(f"tr[data-lane='{first}'] button", has_text="Duyệt").click()
-    expect(boss.locator("[role=status]")).to_contain_text(f"Đã duyệt ô {first}")
+    expect(boss.locator("[role=status]")).to_contain_text(f"Đã duyệt hàng {first}")
     boss.locator(f"tr[data-lane='{second}'] button", has_text="Duyệt").click(); expect(boss.locator("[data-kpi='Đã duyệt'] .n")).to_have_text(f"2/{total}")
     boss.screenshot(path=f"{SHOTS}/kk-chi-tiet.png")
     with boss.expect_download() as dl: boss.click("text=Xuất Excel")
     x = f"{SHOTS}/kiem-ke.xlsx"; dl.value.save_as(x)
     import openpyxl
     wb = openpyxl.load_workbook(x)
-    assert wb.sheetnames == ["Tổng hợp", "Chênh lệch", "Danh sách ô"], wb.sheetnames
+    assert wb.sheetnames == ["Tổng hợp", "Chênh lệch", "Danh sách hàng"], wb.sheetnames
     diff = list(wb["Chênh lệch"].values); assert len(diff) == 2 and diff[1][0] == first and diff[1][4] == "=KK1" and diff[1][5:8] == (0, 8, 8), diff
     assert wb["Chênh lệch"]["E2"].data_type == "s", "số lô bắt đầu bằng = phải là chữ, không phải công thức"
-    assert len(list(wb["Danh sách ô"].values)) == total + 1
+    assert len(list(wb["Danh sách hàng"].values)) == total + 1
     boss.fill("[aria-label='Ghi chú chốt đợt']", "kết thúc thử"); boss.locator("button", has_text="Chốt đợt").click()
     expect(boss.locator("[role=status]")).to_contain_text("Đã chốt đợt")
     boss.goto(BASE + "/office/stocktake"); expect(boss.locator("tbody tr").first).to_contain_text("Đã chốt")
     boss.screenshot(path=f"{SHOTS}/kk-danh-sach.png", full_page=True)
-    # đợt thứ hai trên ô đã có tồn: báo ô trống thì phải ra lệch và độ chính xác 0%
+    # đợt thứ hai trên hàng đã có tồn: báo hàng trống thì phải ra lệch và độ chính xác 0%
     boss.fill("#stname", "Kiểm lại PL-G-02"); boss.locator("label.rack", has_text="PL-G-02").click(); boss.locator("button", has_text="Tạo đợt (1 dãy").click()
     boss.wait_for_url(re.compile(r"stocktake\?id=\d+"))
-    counter.goto(BASE + "/mobile/count"); counter.locator(".task", has_text="PL-G-02-01").click(); counter.locator("button", has_text="Ô này không có hàng").click(); counter.screenshot(path=f"{SHOTS}/dem-o-trong.png", full_page=True); counter.locator("button", has_text="Đúng, ô trống").click()
+    counter.goto(BASE + "/mobile/count"); counter.locator(".task", has_text="PL-G-02-01").click(); counter.locator("button", has_text="Hàng này không có hàng hóa").click(); counter.screenshot(path=f"{SHOTS}/dem-o-trong.png", full_page=True); counter.locator("button", has_text="Đúng, hàng trống").click()
     expect(counter.locator("[role=status]")).to_contain_text("Đã gửi KD-")
-    boss.reload(); boss.locator("button", has_text="Ô lệch (1)").click(); expect(boss.locator("tr[data-lane='PL-G-02-01']")).to_contain_text("Lệch")
+    boss.reload(); boss.locator("button", has_text="Hàng lệch (1)").click(); expect(boss.locator("tr[data-lane='PL-G-02-01']")).to_contain_text("Lệch")
     boss.screenshot(path=f"{SHOTS}/kk-o-lech.png")
     boss.locator("tr[data-lane='PL-G-02-01'] button", has_text="Duyệt").click(); expect(boss.locator("[data-kpi='Độ chính xác'] .n")).to_have_text("0%")
     boss.fill("[aria-label='Ghi chú chốt đợt']", "kết thúc thử"); boss.locator("button", has_text="Chốt đợt").click(); expect(boss.locator("[role=status]")).to_contain_text("Đã chốt đợt")

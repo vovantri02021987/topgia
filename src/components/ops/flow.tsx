@@ -25,7 +25,7 @@ export function ProductPick({ onPick, onError, auto }: { onPick: (s: SkuHit) => 
     <Camera label="Quét mã trên thùng bằng camera" onScan={(c) => { findSku(c).then(onPick).catch((x) => onError(x.message)); }} /></>);
 }
 export function DepthChips({ depth, value, set }: { depth: number; value: number; set: (n: number) => void }) {
-  return (<><span className="lb">Hàng nằm ở vị trí ô số (01 sát lối đi)</span><div className="chips depths" id="depth" role="group" aria-label="Vị trí ô">
+  return (<><span className="lb">Hàng hóa nằm ở vị trí pallet số (01 sát lối đi)</span><div className="chips depths" id="depth" role="group" aria-label="Vị trí pallet">
     {Array.from({ length: depth }, (_, i) => i + 1).map((d) => <button type="button" key={d} className={"chip" + (value === d ? " on" : "")} aria-pressed={value === d} onClick={() => set(d)}>{two(d)}</button>)}</div></>);
 }
 /** Bảng "đọc lại trước khi bấm". */

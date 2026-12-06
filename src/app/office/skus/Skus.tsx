@@ -23,9 +23,9 @@ export function Skus({ canImport, canAssign }: { canImport: boolean; canAssign: 
       <button className="btn" disabled={busy || !text.trim()} onClick={() => run(async () => {
         const rows = cells(text).map((r, i) => { if (!r[0] || !r[1]) throw new Error(`Dòng ${i + 1}: thiếu mã hoặc tên`); return { code: r[0], name: r[1], pack_spec: r[2] || undefined, uom: r[3] || undefined, units_per_case: num(r[4], i + 1, "số đơn vị/thùng"), cases_per_pallet: num(r[5], i + 1, "thùng/pallet"), shelf_life_days: num(r[6], i + 1, "hạn dùng") }; });
         const r = await rpc("sku.import", { rows }); setText(""); return `Đã nạp ${r.count} mã`; })}>Nạp</button></div>}
-      {canAssign && <div className="card"><h2>Gán mã cho ô PL · {WAREHOUSES[wh].name}</h2><p className="m">Mỗi dòng: Mã ô ({WAREHOUSES[wh].sample}) · Mã hàng. Để trống mã hàng để bỏ gán. Sai một dòng thì không dòng nào được lưu.</p>
-        <textarea aria-label="Danh sách gán ô" rows={6} value={slots} onChange={(e) => setSlots(e.target.value)} />
-        <button className="btn" disabled={busy || !slots.trim()} onClick={() => run(async () => { const r = await rpc("slot.assign", { wh, rows: cells(slots).map((r) => ({ lane: r[0], sku: r[1] || null })) }); setSlots(""); return `Đã gán ${r.count} ô`; })}>Gán</button></div>}</div>}
+      {canAssign && <div className="card"><h2>Gán mã cho hàng PL · {WAREHOUSES[wh].name}</h2><p className="m">Mỗi dòng: mã của hàng PL ({WAREHOUSES[wh].sample}) · Mã hàng (SKU). Để trống mã hàng để bỏ gán. Sai một dòng thì không dòng nào được lưu.</p>
+        <textarea aria-label="Danh sách gán hàng" rows={6} value={slots} onChange={(e) => setSlots(e.target.value)} />
+        <button className="btn" disabled={busy || !slots.trim()} onClick={() => run(async () => { const r = await rpc("slot.assign", { wh, rows: cells(slots).map((r) => ({ lane: r[0], sku: r[1] || null })) }); setSlots(""); return `Đã gán ${r.count} hàng`; })}>Gán</button></div>}</div>}
     {msg && <p className="msg" role="status">{msg}</p>}<Err e={bad || error} />
     <div className="card" style={{ marginTop: 12 }}><div className="row"><input placeholder="Tìm mã, tên, quy cách đóng gói" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></div>
       <div className="sc"><table><thead><tr><th>Mã</th><th>Tên</th><th>Quy cách đóng gói</th><th>ĐVT</th><th className="num">ĐV/thùng</th><th className="num">Thùng-kiện/pallet</th><th className="num">Hạn dùng (ngày)</th></tr></thead>
