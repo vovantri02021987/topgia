@@ -105,6 +105,10 @@ with sync_playwright() as pw:
     keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/183", exact=True)).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/overview.png")
     admin.goto(BASE + "/office/audit"); expect(admin.locator("tbody")).to_contain_text("COUNT_APPROVE")
     # kho 6000 (SG2): đổi kho trên máy tính
+    keeper.goto(BASE + "/office/ops?do=move"); keeper.click("text=Chọn trên sơ đồ")
+    kd = keeper.get_by_role("dialog"); kd.get_by_label("Khu vực cập nhật").select_option("PL-E"); keeper.wait_for_timeout(400); keeper.screenshot(path=f"{SHOTS}/khu-office-pl-e.png")
+    kd.get_by_label("Khu vực cập nhật").select_option("PL"); keeper.wait_for_timeout(400); keeper.screenshot(path=f"{SHOTS}/khu-office-pl.png")
+    kd.get_by_label("Khu vực cập nhật").select_option(""); kd.get_by_role("button", name="Đóng").click()
     keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "6000")
     expect(keeper.get_by_role("heading", name="Sơ đồ Kho SG 2")).to_be_visible(); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(3296)
     keeper.locator("rect[data-lane='PL-A-01-01']").first.click()
@@ -233,7 +237,16 @@ with sync_playwright() as pw:
     staff.locator("aside").get_by_role("button", name="Chuyển hàng", exact=True).click(); expect(staff.locator("#mpallets")).to_be_visible()
     staff.screenshot(path=f"{SHOTS}/mobile-map.png", full_page=True)
     staff.goto(BASE + "/mobile/move"); staff.click("text=Chọn trên sơ đồ")
-    dlg = staff.get_by_role("dialog"); dlg.locator("[aria-label='Tìm ô hoặc mã hàng']").fill("PW-G-01-01")
+    dlg = staff.get_by_role("dialog"); khu = dlg.get_by_label("Khu vực cập nhật")
+    khu.select_option("PL-E"); staff.wait_for_timeout(400); expect(dlg.locator("rect[data-lane^='PW-']")).to_have_count(0); assert dlg.locator("rect[data-lane^='PL-E-']").count() > 0
+    assert dlg.locator("rect[data-lane^='PL-F-']").count() == 0; staff.screenshot(path=f"{SHOTS}/khu-pl-e.png")
+    dlg.locator("[aria-label='Tìm ô hoặc mã hàng']").fill("PW-G-01-01"); expect(dlg.get_by_text("Không có trong khu đang chọn")).to_be_visible()
+    # nhớ khu đã chọn khi mở lại
+    dlg.get_by_role("button", name="Đóng").click(); staff.click("text=Chọn trên sơ đồ"); expect(khu).to_have_value("PL-E")
+    khu.select_option("PW"); expect(dlg.locator("rect[data-lane^='PL-']")).to_have_count(0); staff.wait_for_timeout(400); expect(dlg.locator("rect[data-lane^='PW-']").first).to_be_attached(); staff.screenshot(path=f"{SHOTS}/khu-pw.png")
+    khu.select_option("QT"); expect(dlg.locator("rect[data-area='QT-HOAN']")).to_have_count(1); expect(dlg.locator("rect[data-lane]")).to_have_count(0); staff.screenshot(path=f"{SHOTS}/khu-qt.png")
+    khu.select_option("PW-G"); staff.wait_for_timeout(400); staff.screenshot(path=f"{SHOTS}/khu-pw-g.png")
+    dlg.locator("[aria-label='Tìm ô hoặc mã hàng']").fill("PW-G-01-01")
     dlg.locator("rect[data-lane='PW-G-01-01']").nth(13).click(); expect(dlg.locator("svg.map circle.cell")).to_have_count(1); staff.screenshot(path=f"{SHOTS}/mobile-picker.png")
     dlg.get_by_role("button", name="Chọn PW-G-01-01-14").click(); expect(staff.locator("#mpallets")).to_be_visible(); expect(staff.get_by_role("dialog")).to_have_count(0)
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang khi chọn trên sơ đồ"

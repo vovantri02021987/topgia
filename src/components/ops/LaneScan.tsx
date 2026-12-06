@@ -24,7 +24,7 @@ function MapPicker({ wh, title, close, pick }: { wh: Wh; title: string; close: (
   return (<div className="picker" role="dialog" aria-modal="true" aria-label={"Chọn trên sơ đồ: " + title}>
     <div className="row nw" style={{ justifyContent: "space-between" }}><b>{title} · {WAREHOUSES[wh].name}</b><button type="button" className="btn alt" onClick={close}>Đóng</button></div>
     <Err e={error} />
-    <MapView wh={wh} lanes={data ?? []} selected={at?.code} cell={at?.bin} onPick={(code, d) => setAt({ code, bin: d ? `${code}-${two(d)}` : code })} />
+    <MapView areas wh={wh} lanes={data ?? []} selected={at?.code} cell={at?.bin} onPick={(code, d) => setAt({ code, bin: d ? `${code}-${two(d)}` : code })} />
     {at ? <button type="button" className="btn wide" onClick={() => pick(`${wh}:${at.bin}`)}>Chọn {at.bin}</button> : <p className="m">Chạm vào một vị trí trên sơ đồ.</p>}
   </div>);
 }

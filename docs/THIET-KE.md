@@ -195,3 +195,7 @@ Mục tiêu: lao động phổ thông làm đúng ngay lần đầu. Không đ�
 - Đếm mù bỏ trống số lô: máy chủ giữ số lô (kèm NSX/HSD) đang ghi của đúng mã hàng trong ô, khi chỉ có đúng 1 lô và người đếm không ghi lô nào cho mã đó trong phiếu. Không đủ chắc thì lưu là không ghi lô và phiếu hiện lệch để người duyệt xem.
 - Sửa tồn trực tiếp: giữ đúng như người sửa nhập.
 - Ô PW vẫn chỉ chứa 1 mã và 1 lô; "không ghi lô" được tính là khác với lô có số.
+
+## Lọc khu vực khi chọn vị trí trên sơ đồ
+
+Trong thẻ Cập nhật vị trí (và các màn PDA), cửa sổ "Chọn trên sơ đồ" có ô **Khu vực**: Toàn kho, cả khu PL / PW / QT, hoặc từng dãy chữ (PL-E, PW-D…). Chỉ vị trí thuộc khu đã chọn được hiện, khung nhìn thu về khu đó. Lựa chọn được nhớ theo từng kho trên từng thiết bị. Không đổi database.
