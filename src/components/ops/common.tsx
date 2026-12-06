@@ -97,9 +97,10 @@ export function DepthSelect({ lane, value, set }: { lane: LaneItems; value: numb
     const has = lane.items.filter((x) => x.depth === d);
     return <option key={d} value={d}>{two(d)}{has.length ? ` – đang có ${has.map((x) => x.sku + " " + lotText(x.lot).toLowerCase()).join(", ")}` : " – trống"}</option>; })}</select></>);
 }
-export function Suggest({ wh, sku, lot, pick }: { wh: Wh; sku: string; lot: string; pick: (code: string) => void }) {
+export function Suggest({ wh, sku, lot, skip, pick }: { wh: Wh; sku: string; lot: string; skip?: string; pick: (code: string) => void }) {
   const [rows, setRows] = useState<{ code: string; why: string; free: number }[]>([]);
   useEffect(() => { let live = true; rpc<typeof rows>("slot.suggest", { wh, sku, lot }).then((d) => live && setRows(d)).catch(() => {}); return () => { live = false; }; }, [wh, sku, lot]);
-  if (!rows.length) return null;
-  return <details className="card" open><summary><b>Gợi ý ô ({rows.length})</b></summary>{rows.map((r) => <button type="button" key={r.code} className="item" onClick={() => pick(r.code)}><b>{r.code}</b><span className="m">{r.why}{r.free > 0 ? ` · còn ${r.free} vị trí` : ""}</span></button>)}</details>;
+  const list = rows.filter((r) => r.code !== skip);
+  if (!list.length) return null;
+  return <details className="card" open><summary><b>Gợi ý ô ({list.length})</b></summary>{list.map((r) => <button type="button" key={r.code} className="item" onClick={() => pick(r.code)}><b>{r.code}</b><span className="m">{r.why}{r.free > 0 ? ` · còn ${r.free} vị trí` : ""}</span></button>)}</details>;
 }

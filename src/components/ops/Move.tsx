@@ -78,7 +78,7 @@ export function Move({ initial }: { initial?: string }) {
       <button className="btn alt wide" onClick={() => next(true)}>Lấy hết hàng ở vị trí ô {two(item.depth)}</button>
     </> : step === 3 ? <>
       <ProductCard code={item.sku} name={item.name} note={amount} />
-      <LaneScan key="dst" wh={src.wh} label="Quét tem ô bỏ hàng vào" onScan={openDst} /><Suggest wh={src.wh} sku={item.sku} lot={item.lot} pick={openDst} />
+      <LaneScan key="dst" wh={src.wh} label="Quét tem ô bỏ hàng vào" onScan={openDst} /><Suggest wh={src.wh} sku={item.sku} lot={item.lot} skip={src.code} pick={openDst} />
       <Problem e={err} />
       <button className="btn alt wide" onClick={() => { setCounted(false); setErr(""); }}>← Sửa số lượng</button>
     </> : <>
