@@ -24,6 +24,16 @@ def at(p, d):
     expect(p.locator("#lot")).to_be_visible()
     if p.locator("#depth").count(): p.locator(f"#depth button:text-is('{d}')").click()
 
+def cap(p, wh, zone):
+    """Đọc thẻ sức chứa trên Tổng quan: (có hàng, còn trống, đang khóa, tổng vị trí)."""
+    p.goto(BASE + "/office")
+    card = p.locator(f"section[aria-label='Sức chứa theo khu'] > div:has(h3:text-is('{wh}')) .cap:has-text('{zone} ·')")
+    expect(card).to_have_count(1)
+    t = card.inner_text()
+    occ = int(re.search(r"([\d.]+)\s*có hàng", t).group(1).replace(".", "")); emp = int(re.search(r"([\d.]+)\s*còn trống", t).group(1).replace(".", ""))
+    lk = re.search(r"([\d.]+)\s*đang khóa", t); tot = int(re.search(r"/\s*([\d.]+)\s*vị trí", t).group(1).replace(".", ""))
+    return occ, emp, int(lk.group(1).replace(".", "")) if lk else 0, tot
+
 def nxt(p):
     p.locator("button", has_text="Tiếp:").click()
 
@@ -149,6 +159,10 @@ with sync_playwright() as pw:
     keeper.select_option("[aria-label='Kho']", "8000"); expect(keeper.locator("tbody")).to_contain_text("L261201"); expect(keeper.locator("tbody")).not_to_contain_text("SG-01")
     keeper.select_option("[aria-label='Kho']", "6000"); keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/173", exact=True)).to_be_visible()
     keeper.screenshot(path=f"{SHOTS}/overview-sg2.png")
+    # sức chứa trên Tổng quan đổi theo thao tác của nhân viên
+    pw0 = cap(keeper, "Kho 8000", "PW"); pl0 = cap(keeper, "Kho 8000", "PL")
+    assert pw0[3] == 1540 and sum(pw0[:3]) == 1540 and pl0[3] == 549 and sum(pl0[:3]) == 549, (pw0, pl0)
+    assert cap(keeper, "Kho SG 2", "PL")[0] >= 1
     # cất hàng mới nhập trên điện thoại
     staff.goto(BASE + "/mobile/receive"); staff.select_option("[aria-label='Kho']", "8000")
     expect(staff.locator(".tabs a")).to_have_count(5)
@@ -167,6 +181,7 @@ with sync_playwright() as pw:
     staff.screenshot(path=f"{SHOTS}/cat-4-xac-nhan.png", full_page=True)
     staff.locator("button", has_text="Xác nhận cất").dblclick(); expect(staff.locator("[role=status]")).to_contain_text("Đã cất 200")
     staff.screenshot(path=f"{SHOTS}/cat-5-da-xong.png", full_page=True)
+    pw1 = cap(keeper, "Kho 8000", "PW"); assert pw1[0] == pw0[0] + 1 and pw1[1] == pw0[1] - 1, ("cất hàng mới: PW có thêm 1 vị trí", pw0, pw1)
     # chuyển / châm hàng PW sang PL: nhân viên kho không thấy tồn
     staff.goto(BASE + "/mobile/move"); staff.screenshot(path=f"{SHOTS}/chuyen-1-o-lay.png", full_page=True); scan("PW-G-01-01")
     card = staff.locator(".product"); expect(card).to_contain_text("TG-KT01"); expect(card).to_contain_text("Lô KT-01"); expect(card).not_to_contain_text("200")
@@ -178,10 +193,19 @@ with sync_playwright() as pw:
     staff.click("button:text-is('Sửa số lượng')"); staff.fill("#mpallets", "1"); staff.screenshot(path=f"{SHOTS}/chuyen-2-so-luong.png", full_page=True); nxt(staff)
     expect(staff.locator("dl.summary")).to_contain_text("PL-E-01-07"); staff.screenshot(path=f"{SHOTS}/chuyen-4-xac-nhan.png", full_page=True)
     staff.locator("button", has_text="xác nhận chuyển").dblclick(); expect(staff.locator("[role=status]")).to_contain_text("Đã chuyển · CV-")
+    pw2 = cap(keeper, "Kho 8000", "PW"); pl1 = cap(keeper, "Kho 8000", "PL")
+    assert pw2 == pw1, ("PW vẫn còn hàng nên không đổi", pw1, pw2); assert pl1[0] == pl0[0] + 1 and pl1[1] == pl0[1] - 1, ("châm PW sang PL: PL có thêm 1 vị trí", pl0, pl1)
+    keeper.screenshot(path=f"{SHOTS}/overview-suc-chua.png", full_page=True)
     staff.goto(BASE + "/mobile/lane"); scan("PL-E-01-07"); expect(staff.locator(".line")).to_contain_text("TG-KT01")
     expect(staff.get_by_text("Khóa ô hỏng")).to_have_count(0); expect(staff.get_by_role("link", name="Sửa tồn ô")).to_have_count(0)
     # thủ kho: từ sơ đồ sang sửa thông tin ô
     keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "8000")
+    expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(2089)
+    expect(keeper.locator("rect[data-lane='PL-E-01-07'][fill='var(--full)']")).to_have_count(1)
+    expect(keeper.locator("rect[data-lane='PW-G-01-01']").nth(13)).to_have_attribute("fill", "var(--full)")
+    expect(keeper.locator("rect[data-lane='PW-G-01-01']").nth(12)).to_have_attribute("fill", "var(--pw)")
+    expect(keeper.locator("rect[data-lane='PL-E-01-08']").first).to_have_attribute("fill", "var(--pl)")
+    keeper.screenshot(path=f"{SHOTS}/map-mau-co-hang.png", full_page=True)
     keeper.locator("rect[data-lane='PL-E-01-07']").first.click(); expect(keeper.locator("aside tbody")).to_contain_text("KT-01")
     keeper.screenshot(path=f"{SHOTS}/map-lane.png")
     keeper.click("aside >> text=Sửa ô"); expect(keeper.get_by_role("heading", name="Hàng trong ô")).to_be_visible()
@@ -227,7 +251,7 @@ with sync_playwright() as pw:
     pl.nth(0).click(); expect(keeper.locator("#depth button[aria-pressed=true]")).to_have_text("01")
     expect(keeper.locator("aside .product")).to_contain_text("TG-KT01"); keeper.fill("#lot", "KT-01"); keeper.fill("#loose", "1"); nxt(keeper)
     keeper.locator("aside button", has_text="Gửi phiếu").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("Đã gửi KD-")
-    expect(keeper.locator("svg.map rect[data-lane='PL-E-01-07']").first).to_have_attribute("fill", "var(--wait)")
+    expect(keeper.locator("svg.map rect.wait[data-lane='PL-E-01-07']").first).to_be_visible()
     # đếm tồn theo tên hàng: chọn tên ra mã, sửa tên thì bỏ mã cũ, gõ mã thì hiện tên
     staff.goto(BASE + "/mobile/count"); scan("8000:PW-G-01-02")
     staff.fill("#skuname", "khan giay"); staff.locator(".hits button.item").first.click()
