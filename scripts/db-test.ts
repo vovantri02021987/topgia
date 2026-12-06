@@ -124,6 +124,22 @@ try {
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 13, { lot: "N2" }), /1 lô/);
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 13, { exp: "2029-02-01" }), /NSX và HSD/);
   await fails("fn_putaway", recv(staff, "PW-G-01-02", 14, { exp: "2029-02-01" }), /NSX\/HSD khác/);
+  // cất nhiều vị trí pallet cùng lúc: một giao dịch, mỗi vị trí một phiếu, lỗi một vị trí thì không vị trí nào được cất
+  const many = (u: number, spots: object[], o: Partial<{ lot: string; exp: string; pallets: number; id: string }> = {}) =>
+    [u, "8000", j(spots), "T-A", o.lot ?? "m1", null, o.exp ?? "2029-01-01", o.pallets ?? 1, 0, "FACTORY", "PGH-02", o.id ?? randomUUID()];
+  const spots3 = [{ lane: "PW-G-01-09", depth: 14 }, { lane: "PW-G-01-09", depth: 13 }, { lane: "pw-g-01-10", depth: 14 }];
+  await fails("fn_putaway_many", many(qc, spots3), /không có quyền/);
+  await fails("fn_putaway_many", many(staff, []), /ít nhất một vị trí/);
+  await fails("fn_putaway_many", many(staff, [spots3[0], spots3[0]]), /hai lần/);
+  await fails("fn_putaway_many", many(staff, [spots3[0], { lane: "PW-G-01-10", depth: 99 }]), /Vị trí pallet/);
+  await fails("fn_putaway_many", many(staff, [{ lane: "PW-G-01-02", depth: 13 }, spots3[0]], { lot: "N2" }), /1 lô/);
+  await fails("fn_putaway_many", many(staff, Array.from({ length: 61 }, (_, i) => ({ lane: "PW-G-01-05", depth: i + 1 }))), /tối đa 60/);
+  assert.equal((await items(lead, "PW-G-01-09")).items.length, 0); n++;
+  const mid1 = randomUUID(), rm = await call("fn_putaway_many", many(staff, spots3, { id: mid1 }));
+  assert.deepEqual([rm.count, rm.qty, rm.docs.length, rm.repeat], [3, null, 3, false]); n++;
+  assert.deepEqual([(await items(lead, "PW-G-01-09")).items.map((x: { depth: number; qty: number }) => [x.depth, x.qty]).sort()], [[[13, 24], [14, 24]]]); n++;
+  const rr = await call("fn_putaway_many", many(staff, spots3, { id: mid1 }));
+  assert.deepEqual([rr.repeat, (await items(lead, "PW-G-01-09")).items.reduce((a: number, x: { qty: number }) => a + x.qty, 0)], [true, 48]); n++;
   // kiểm đếm mù: người không có quyền xem tồn không thấy số lượng
   assert.deepEqual([(await items(staff, "PW-G-01-02")).items[0].qty, (await items(lead, "PW-G-01-02-14")).items[0].qty], [null, 240]); n++;
   const FROM = "PW-G-01-02-14";

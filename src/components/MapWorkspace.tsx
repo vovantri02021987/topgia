@@ -21,13 +21,13 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   const { data, error, reload } = useRpc<Lane[]>("map", { wh });
   const [sel, setSel] = useState(""), [bin, setBin] = useState(""), [info, setInfo] = useState<LaneItems | null>(null), [sku, setSku] = useState(""), [msg, setMsg] = useState(""), [bad, setBad] = useState("");
   const [tab, setTab] = useState<{ op: Tab; n: number; start: string; edit: boolean }>({ op: "view", n: 0, start: "", edit: false });
-  const [marks, setMarks] = useState<{ from?: string; to?: string }>({});
+  const [marks, setMarks] = useState<{ from?: string; to?: string; spots?: string[] }>({});
   const panel = useRef<HTMLElement>(null), pickRef = useRef<Host["pick"]["current"]>(null), dirty = useRef(false), last = useRef(""), changed = useRef(() => {});
   async function load(code: string) {
     try { const x = await loadLane(wh, code); if (last.current === code) { setInfo(x); setSku(x.sku ?? ""); } } catch (e) { setBad((e as Error).message); }
   }
   changed.current = () => { reload(); if (last.current) load(last.current); };
-  const mark = useCallback((from?: string, to?: string) => setMarks({ from, to }), []);
+  const mark = useCallback((from?: string, to?: string, spots?: string[]) => setMarks({ from, to, spots }), []);
   const host = useMemo<Host>(() => ({ pick: pickRef, dirty, mark, changed: () => changed.current() }), [mark]);
   function pick(code: string, depth?: number) {
     if (!data?.some((x) => x.code === code)) return;
@@ -54,7 +54,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   return (<HostProvider value={host}>
     <h1>Sơ đồ {cfg.name}</h1><Err e={error} />
     {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
-    <div className="maprow"><MapView wh={wh} lanes={data ?? []} selected={view ? sel : marks.from} to={view ? undefined : marks.to} cell={bin} onPick={pick} />
+    <div className="maprow"><MapView wh={wh} lanes={data ?? []} selected={view ? sel : marks.from} to={view ? undefined : marks.to} spots={view ? undefined : marks.spots} cell={bin} onPick={pick} />
       <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
         {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí pallet · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn vị trí ${bin.slice(-2)}` : ""}</p>
           {lane.locked && <p className="msg bad">Hàng đang khóa: {lane.locked}</p>}</>}
