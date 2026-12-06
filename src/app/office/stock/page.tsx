@@ -18,7 +18,7 @@ export default function Stock() {
       {data && <span className="m">Tổng số lượng: <b>{fmt(data.qty)}</b> thùng/kiện</span>}</div>
     <Err e={bad || error} />
     <div className="card sc"><table><thead><tr><th>Vị trí</th><th>Mã</th><th>Tên</th><th>Lô</th><th>HSD</th><th className="num">Còn (ngày)</th><th className="num">Số lượng</th></tr></thead>
-      <tbody>{data?.rows.map((r) => <tr key={r.bin + r.sku + r.lot}><td>{r.bin}</td><td><b>{r.sku}</b></td><td>{r.name}</td><td>{r.lot}</td><td>{dmy(r.exp)}</td><td className="num" style={r.days !== null && r.days <= 90 ? { color: "var(--bad)", fontWeight: 700 } : undefined}>{r.days}</td><td className="num">{fmt(r.qty)} thùng/kiện</td></tr>)}</tbody></table>
+      <tbody>{data?.rows.map((r) => <tr key={r.bin + r.sku + r.lot}><td>{r.bin}</td><td><b>{r.sku}</b></td><td>{r.name}</td><td>{r.lot || "—"}</td><td>{dmy(r.exp)}</td><td className="num" style={r.days !== null && r.days <= 90 ? { color: "var(--bad)", fontWeight: 700 } : undefined}>{r.days}</td><td className="num">{fmt(r.qty)} thùng/kiện</td></tr>)}</tbody></table>
       {data?.total === 0 && <p className="m">Chưa có tồn. Tồn xuất hiện sau khi phiếu đếm được duyệt hoặc cất hàng mới nhập.</p>}</div>
     {data && <Pager page={page} total={data.total} size={100} set={setPage} />}
   </>);

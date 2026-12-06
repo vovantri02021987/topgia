@@ -65,7 +65,7 @@ with sync_playwright() as pw:
     scan("8000:PL-E-01-05"); expect(staff.get_by_text("PL-E-01-05", exact=True)).to_be_visible()
     expect(staff.locator(".product")).to_contain_text("TG-KG01"); expect(staff.locator(".steps")).to_contain_text("Bước 2/3")
     nxt(staff); expect(staff.locator("p[role=alert]")).to_contain_text("Chạm chọn vị trí")
-    at(staff, "01"); nxt(staff); expect(staff.locator("p[role=alert]")).to_contain_text("Nhập số lô")
+    at(staff, "01"); expect(staff.get_by_label("Số lô (không bắt buộc)")).to_be_visible(); nxt(staff); expect(staff.locator("p[role=alert]")).to_contain_text("Nhập số pallet nguyên")
     expect(staff.locator("#exp")).to_have_count(0)
     staff.fill("#lot", "l261201"); staff.fill("#pallets", "10"); staff.fill("#loose", "5"); expect(staff.locator("#total")).to_have_text("605 thùng/kiện")
     staff.screenshot(path=f"{SHOTS}/dem-2-nhap.png", full_page=True)
@@ -216,10 +216,11 @@ with sync_playwright() as pw:
     staff.fill("#skuname", "KHONG-CO"); expect(staff.get_by_text("Không thấy hàng nào khớp")).to_be_visible()
     staff.fill("#skuname", "tre em"); expect(staff.locator(".hits button.item")).to_have_count(1); staff.press("#skuname", "Enter")
     expect(staff.locator("#pallets")).to_be_disabled(); expect(staff.get_by_text("Mã này chưa có quy cách xếp pallet")).to_be_visible()
-    at(staff, "02"); staff.fill("#lot", "m1"); staff.fill("#loose", "3"); expect(staff.locator("#total")).to_have_text("3 thùng/kiện")
+    at(staff, "02"); staff.fill("#loose", "3"); expect(staff.locator("#total")).to_have_text("3 thùng/kiện")
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang ở màn nhập hàng"
     staff.screenshot(path=f"{SHOTS}/dem-2-pw.png", full_page=True); nxt(staff)
-    expect(staff.locator(".counted")).to_contain_text("Khẩu trang trẻ em")
+    expect(staff.locator(".counted")).to_contain_text("Khẩu trang trẻ em"); expect(staff.locator(".counted")).to_contain_text("Không ghi lô")
+    staff.screenshot(path=f"{SHOTS}/dem-khong-lo.png", full_page=True)
     staff.locator("button", has_text="Ô này còn hàng khác").click(); expect(staff.locator("#skuname")).to_be_visible()
     staff.locator("button", has_text="Quay lại, bỏ phần đang nhập").click(); expect(staff.locator(".counted")).to_have_count(1)
     assert staff.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tràn ngang ở màn đếm"

@@ -8,7 +8,7 @@ import { useHost, useMapChanged, useMapDirty, useMapMarks, useMapPick } from "./
 import { LaneScan } from "./LaneScan";
 import { useSkuName } from "./SkuName";
 import { Tasks } from "./Tasks";
-import { depthIn, LaneHead, loadLane, QtyFields, qtyError, totalQty, two, UNIT, useInitial, useLockWh, useRequestId, useTag, Where } from "./common";
+import { depthIn, LaneHead, loadLane, lotText, QtyFields, qtyError, totalQty, two, UNIT, useInitial, useLockWh, useRequestId, useTag, Where } from "./common";
 type Info = { wh: Wh; code: string; zone: string; depth: number; sku: string | null; skuName: string | null; locked: string | null; pending: boolean; rev: number; canEdit: boolean };
 type Line = { depth: number; name?: string; perPallet?: number | null; sku: string; lot: string; mfg: string; exp: string | null; pallets: string; loose: string };
 const STEPS = ["Quét ô", "Nhập hàng trong ô", "Kiểm tra và gửi"];
@@ -52,13 +52,12 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
     const sku = f!.sku, lot = f!.lot.trim().toUpperCase();
     if (!sku) return setErr("Chọn hàng trước: gõ tên hàng rồi chạm vào đúng tên");
     if (!f!.depth) return setErr("Chạm chọn vị trí ô số mấy");
-    if (!lot) return setErr("Nhập số lô in trên thùng hàng");
     const bad = qtyError(f!.pallets, f!.loose, product.perPallet);
     if (bad) return setErr(bad);
     if (+f!.pallets && product.perPallet === undefined) return setErr(product.missing ? "Chưa có mã hàng này trong danh mục" : "Đang tra quy cách pallet, bấm lại sau giây lát");
     const others = lines.filter((_, j) => j !== at);
     if (info!.zone === "PL" && others.some((l) => l.sku !== sku)) return setErr("Ô khu nhặt hàng (PL) chỉ được chứa 1 loại hàng");
-    if (others.some((l) => l.depth === f!.depth && l.sku === sku && l.lot === lot)) return setErr(`Vị trí ô ${two(f!.depth)} đã nhập hàng này, lô này rồi. Bấm Quay lại để sửa dòng đó.`);
+    if (others.some((l) => l.depth === f!.depth && l.sku === sku && l.lot === lot)) return setErr(`Vị trí ô ${two(f!.depth)} đã nhập hàng này${lot ? ", lô này" : ""} rồi. Bấm Quay lại để sửa dòng đó.`);
     const line = { ...f!, sku, lot, name: product.name, perPallet: product.perPallet };
     setLines(at < 0 ? [...lines, line] : lines.map((l, j) => (j === at ? line : l))); setView("review"); setAt(-1);
   }
@@ -84,7 +83,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
         <ProductCard code={f.sku} name={product.name || f.name || ""} note={fixed(info) ? "hàng cố định của ô này" : undefined} change={fixed(info) ? undefined : () => set({ sku: "", exp: null, name: undefined })} />
         <div className="card">
           {info.depth > 1 && <DepthChips depth={info.depth} value={f.depth} set={(d) => set({ depth: d })} />}
-          <label className="lb" htmlFor="lot">Số lô (in trên thùng)</label><input id="lot" value={f.lot} onChange={(e) => set({ lot: e.target.value, exp: null })} autoCapitalize="characters" autoComplete="off" />
+          <label className="lb" htmlFor="lot">Số lô (không bắt buộc)</label><input id="lot" placeholder="Không thấy số lô thì bỏ trống" value={f.lot} onChange={(e) => set({ lot: e.target.value, exp: null })} autoCapitalize="characters" autoComplete="off" />
           <details className="more" open={!!f.mfg}><summary>Thêm ngày sản xuất (không bắt buộc)</summary><label className="lb" htmlFor="mfg">Ngày sản xuất</label><input id="mfg" type="date" value={f.mfg} onChange={(e) => set({ mfg: e.target.value, exp: null })} /></details>
           <QtyFields pallets={f.pallets} loose={f.loose} per={product.perPallet} onPallets={(v) => set({ pallets: v })} onLoose={(v) => set({ loose: v })} /></div></>}
       <Problem e={err} />
@@ -93,7 +92,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
         {kind === "COUNT" && <button className="btn alt wide" onClick={() => { setView("empty"); setErr(""); }}>Ô này không có hàng</button>}
         {info.canEdit && kind === "COUNT" && <button className="link" onClick={() => current(info).catch((e) => setErr(e.message))}>Sửa số đang ghi trên máy</button>}</>}</>}
     {view === "review" && <>
-      {lines.map((l, i) => <div className="card counted" key={i}><div className="pname">{l.name}</div><div className="m">Mã {l.sku} · Lô {l.lot}</div>
+      {lines.map((l, i) => <div className="card counted" key={i}><div className="pname">{l.name}</div><div className="m">Mã {l.sku} · {lotText(l.lot)}</div>
         <p>Vị trí ô <b>{two(l.depth)}</b><br /><span className="qty">{fmt(totalQty(l.pallets, l.loose, l.perPallet) ?? 0)} {UNIT}</span><br /><span className="m">{fmt(+l.pallets || 0)} pallet nguyên + {fmt(+l.loose || 0)} lẻ</span></p>
         <div className="two"><button className="btn alt" onClick={() => write(l, i)}>Sửa</button><button className="btn alt danger" onClick={() => confirm(`Xóa dòng ${l.name} ở vị trí ô ${two(l.depth)}?`) && setLines(lines.filter((_, j) => j !== i))}>Xóa</button></div></div>)}
       {!lines.length && <p className="msg">Không còn dòng nào. Nếu ô thực sự trống, bấm "Ô này không có hàng".</p>}
