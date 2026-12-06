@@ -1,4 +1,5 @@
 "use client";
+import { areaView, inArea } from "@/lib/areas";
 import { WAREHOUSES, type Wh } from "@/lib/const";
 import type { Kind, Mark } from "@/lib/map-types";
 export type Bin = { n: number; x: number | null; y: number | null; p: boolean; q: number | null };
@@ -37,19 +38,20 @@ function Shape({ m: [k, t, x, y, w, h], bottom }: { m: Mark; bottom: number }) {
   }
   return (<g><rect className={"k-" + k} x={x} y={y} width={w} height={h} rx={0.25} /><Label t={t} x={x} y={y} w={w} h={h} /></g>);
 }
-type Props = { wh: Wh; lanes: Lane[]; selected?: string; to?: string; cell?: string; find?: string; mini?: boolean; zoom?: number; onPick?: (code: string, depth?: number) => void };
+type Props = { wh: Wh; lanes: Lane[]; selected?: string; to?: string; cell?: string; find?: string; mini?: boolean; zoom?: number; area?: string; onPick?: (code: string, depth?: number) => void };
 /** Mặt bằng kho: tường, cửa, lối đi, khu chức năng và các vị trí chứa pallet. */
-export function WhMap({ wh, lanes, selected, to, cell, find = "", mini, zoom = 1, onPick }: Props) {
+export function WhMap({ wh, lanes: all, selected, to, cell, find = "", mini, zoom = 1, area = "", onPick }: Props) {
   const cfg = WAREHOUSES[wh], vb = cfg.viewBox.split(" ").map(Number), bottom = vb[1] + vb[3];
+  const lanes = area ? all.filter((l) => inArea(l, area)) : all, view = area ? areaView(wh, lanes) : null;
   const racks = new Map<string, Bin[]>();
   lanes.forEach((l) => l.bins.forEach((b) => b.x !== null && racks.set(l.rack, [...(racks.get(l.rack) ?? []), b])));
   const hit = find.trim().toUpperCase();
   const on = (l: Lane) => l.code === selected || (!!hit && (l.code.includes(hit) || l.sku === hit));
   const target = mini ? lanes.find((l) => l.code === selected) : undefined;
   const tb = target?.bins.some((b) => b.x !== null) ? box(target.bins.filter((b) => b.x !== null)) : null;
-  const ret = cfg.returnLane ? cfg.marks.find((m) => m[0] === "return") : undefined;
+  const ret = cfg.returnLane && lanes.some((l) => l.code === cfg.returnLane) ? cfg.marks.find((m) => m[0] === "return") : undefined;
   return (
-    <svg className={mini ? "map mini" : "map" + (vb[2] > 90 ? " lg" : "")} style={mini ? undefined : zoom === 1 ? { maxHeight: "max(720px, calc(100vh - 230px))" } : { width: `${zoom * 100}%` }} viewBox={cfg.viewBox} role="img" aria-label={(mini ? "Vị trí ô " + selected + " trên sơ đồ " : "Sơ đồ vị trí ") + cfg.name}>
+    <svg className={mini ? "map mini" : view ? "map focus" : "map" + (vb[2] > 90 ? " lg" : "")} style={mini ? undefined : zoom === 1 ? { maxHeight: view ? "calc(100vh - 330px)" : "max(720px, calc(100vh - 230px))" } : { width: `${zoom * 100}%` }} viewBox={view ? `${view.x} ${view.y} ${view.w} ${view.h}` : cfg.viewBox} role="img" aria-label={(mini ? "Vị trí ô " + selected + " trên sơ đồ " : "Sơ đồ vị trí ") + cfg.name}>
       <defs><pattern id="belt" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 .5H1" className="k-belt" /></pattern></defs>
       <g pointerEvents="none">{ORDER.flatMap((k) => cfg.marks.filter((m) => m[0] === k).map((m) => <Shape key={m.join("|")} m={m} bottom={bottom} />))}
         {cfg.arrows.map(([x, y, d]) => <path key={x + "-" + y} className="k-arrow" d="M-.8 -.55 .8 0 -.8 .55Z" transform={`translate(${x} ${y}) rotate(${d})`} />)}
