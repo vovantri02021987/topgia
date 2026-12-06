@@ -56,6 +56,7 @@ with sync_playwright() as pw:
     admin.click("button:text-is('Gán')"); expect(admin.locator("[role=status]")).to_contain_text("Đã gán 1 ô")
     keeper_pw = create_user(admin, "TK01", "Thủ kho thử", "KEEPER")
     staff_pw = create_user(admin, "NV01", "Nhân viên thử", "STAFF")
+    lead_pw = create_user(admin, "TT01", "Tổ trưởng thử", "LEAD")
     # đếm trên PDA
     staff = page_for(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     login(staff, "NV01", staff_pw, NEW)
@@ -83,6 +84,18 @@ with sync_playwright() as pw:
         req = urllib.request.Request(BASE + "/api/rpc/overview", data=b"{}", headers={"Content-Type": "application/json", "Origin": origin})
         try: urllib.request.urlopen(req); raise AssertionError("phải bị chặn")
         except urllib.error.HTTPError as e: assert e.code == want, (origin, e.code)
+    # tổ trưởng chỉ xem: không có nút duyệt, không có ô nạp danh mục / gán ô
+    lead = page_for(b, viewport={"width": 1366, "height": 850})
+    login(lead, "TT01", lead_pw, NEW)
+    lead.goto(BASE + "/office/count"); expect(lead.locator("[data-doc]")).to_have_count(1); expect(lead.get_by_text("Bạn chỉ xem được phiếu")).to_be_visible()
+    expect(lead.locator("button:text-is('Duyệt')")).to_have_count(0); expect(lead.locator("button:text-is('Từ chối')")).to_have_count(1)
+    lead.screenshot(path=f"{SHOTS}/to-truong-duyet.png")
+    lead.goto(BASE + "/office/skus"); expect(lead.locator("tbody tr").first).to_be_visible()
+    expect(lead.locator("textarea")).to_have_count(0); lead.screenshot(path=f"{SHOTS}/to-truong-ma-hang.png")
+    # nhân viên kho gõ thẳng địa chỉ văn phòng thì về màn hình PDA
+    for path in ("/office", "/office/ops", "/office/skus"):
+        staff.goto(BASE + path); staff.wait_for_url("**/mobile/count")
+    staff.goto(BASE + "/mobile/count"); scan("PL-E-01-05"); expect(staff.get_by_text("Ô này đang có phiếu chờ duyệt")).to_be_visible()
     # duyệt
     keeper = page_for(b, viewport={"width": 1366, "height": 850})
     login(keeper, "TK01", keeper_pw, NEW)
@@ -157,7 +170,10 @@ with sync_playwright() as pw:
     # chuyển / châm hàng PW sang PL: nhân viên kho không thấy tồn
     staff.goto(BASE + "/mobile/move"); staff.screenshot(path=f"{SHOTS}/chuyen-1-o-lay.png", full_page=True); scan("PW-G-01-01")
     card = staff.locator(".product"); expect(card).to_contain_text("TG-KT01"); expect(card).to_contain_text("Lô KT-01"); expect(card).not_to_contain_text("200")
-    staff.fill("#mpallets", "99"); nxt(staff); scan("PL-E-01-07"); staff.locator("button", has_text="xác nhận chuyển").click()
+    staff.fill("#mpallets", "99"); nxt(staff)
+    # gợi ý không liệt kê chính ô đang lấy
+    expect(staff.locator("summary", has_text="Gợi ý ô")).to_be_visible(); expect(staff.locator("details button b:text-is('PW-G-01-01')")).to_have_count(0)
+    staff.screenshot(path=f"{SHOTS}/chuyen-3-goi-y.png", full_page=True); scan("PL-E-01-07"); staff.locator("button", has_text="xác nhận chuyển").click()
     expect(staff.locator("p[role=alert]")).to_contain_text("Không đủ hàng")
     staff.click("button:text-is('Sửa số lượng')"); staff.fill("#mpallets", "1"); staff.screenshot(path=f"{SHOTS}/chuyen-2-so-luong.png", full_page=True); nxt(staff)
     expect(staff.locator("dl.summary")).to_contain_text("PL-E-01-07"); staff.screenshot(path=f"{SHOTS}/chuyen-4-xac-nhan.png", full_page=True)
