@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { dt, fmt, rpc, useRpc } from "@/components/api";
-import { Err, Pager } from "@/components/ui";
+import { Err, Pager, SelfApproveNote, type SelfApprove } from "@/components/ui";
 import { WAREHOUSES } from "@/lib/const";
 import { exportStocktake, type Head } from "./export";
 import { accuracy, result, STATE, type LaneRow } from "./types";
@@ -14,6 +14,7 @@ const FILTERS: [string, string, (r: LaneRow) => boolean][] = [
 const SIZE = 50;
 export function Stocktake({ id }: { id: number }) {
   const { data: d, error, reload } = useRpc<Data>("stocktake.get", { id });
+  const self = useRpc<SelfApprove>("selfApprove.get").data?.on ?? false;
   const [filter, setFilter] = useState("all"), [rack, setRack] = useState(""), [who, setWho] = useState(""), [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string[]>([]), [assignee, setAssignee] = useState(""), [notes, setNotes] = useState<Record<string, string>>({}), [closeNote, setCloseNote] = useState("");
   const [msg, setMsg] = useState(""), [bad, setBad] = useState(""), [busy, setBusy] = useState(false);
@@ -39,6 +40,7 @@ export function Stocktake({ id }: { id: number }) {
   return (<>
     <p className="m"><Link href="/office/stocktake" prefetch={false}>‹ Danh sách đợt</Link></p>
     <h1>{d.docNo} · {d.name}</h1>
+    <SelfApproveNote on={self} />
     <p className="m">{WAREHOUSES[d.wh].name} · {open ? "Đang kiểm" : `Đã chốt ${dt(d.closedAt!)} · ${d.closedBy}`} · tạo {dt(d.at)} · {d.by}{d.closeNote ? ` · ${d.closeNote}` : ""}</p>
     <div className="g k">{([["Đã duyệt", `${fmt(s.done)}/${fmt(s.lanes)}`], ["Chờ duyệt", fmt(s.pending)], ["Chưa đếm", fmt(s.todo)], ["Cần đếm lại", fmt(s.recount)], ["Ô lệch", fmt(s.diff)], ["Độ chính xác", accuracy(s)]]).map(([k, v]) => <div className="card" key={k} data-kpi={k}><div className="m">{k}</div><div className="n">{v}</div></div>)}</div>
     <progress className="bar" max={s.lanes} value={s.done} aria-label="Tiến độ duyệt" />
@@ -60,7 +62,7 @@ export function Stocktake({ id }: { id: number }) {
         <td style={result(r) === "Lệch" ? { color: "var(--bad)", fontWeight: 700 } : undefined}>{result(r)}</td>
         <td>{r.by}{r.at && <div className="m">{dt(r.at)}</div>}</td>
         <td>{r.state !== "RECOUNT" && r.lines?.map((l) => <div key={l.depth + l.sku + l.lot}>Ô {String(l.depth).padStart(2, "0")} · {l.sku} · {l.lot ? `lô ${l.lot}` : "không ghi lô"}: {fmt(l.system)} → {fmt(l.count)} <b>({l.count > l.system ? "+" : ""}{fmt(l.count - l.system)})</b></div>)}</td>
-        {open && d.canApprove && <td>{r.state === "PENDING" && (r.byId === d.me ? <span className="m">Bạn đếm, người khác duyệt</span> : <div className="row" style={{ margin: 0 }}><button className="btn" disabled={busy} onClick={() => decide(r, true)}>Duyệt</button><input aria-label={"Lý do đếm lại " + r.lane} placeholder="Lý do đếm lại" value={notes[r.lane] ?? ""} onChange={(e) => setNotes({ ...notes, [r.lane]: e.target.value })} /><button className="btn red" disabled={busy || !notes[r.lane]?.trim()} onClick={() => decide(r, false)}>Đếm lại</button></div>)}</td>}
+        {open && d.canApprove && <td>{r.state === "PENDING" && (r.byId === d.me && !self ? <span className="m">Bạn đếm, người khác duyệt</span> : <div className="row" style={{ margin: 0 }}><button className="btn" disabled={busy} onClick={() => decide(r, true)}>Duyệt</button><input aria-label={"Lý do đếm lại " + r.lane} placeholder="Lý do đếm lại" value={notes[r.lane] ?? ""} onChange={(e) => setNotes({ ...notes, [r.lane]: e.target.value })} /><button className="btn red" disabled={busy || !notes[r.lane]?.trim()} onClick={() => decide(r, false)}>Đếm lại</button></div>)}</td>}
       </tr>)}</tbody></table>{rows.length === 0 && <p className="m">Không có ô nào theo bộ lọc.</p>}</div>
     <Pager page={page} total={rows.length} size={SIZE} set={setPage} />
     {open && d.canApprove && <div className="card"><h2>Chốt đợt</h2><p className="m">Chốt xong không mở lại được. Còn ô chưa đếm xong thì phải ghi lý do.</p>

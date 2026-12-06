@@ -16,6 +16,9 @@ try {
   assert.deepEqual(c0, { lanes: 335, pl: 549, pw: 1540, pillar: 44, h3: 0 }); n++;
   const admin = await user("T-ADMIN", "ADMIN"), keeper = await user("T-KEEP", "KEEPER"), staff = await user("T-STAFF", "STAFF");
   const j = JSON.stringify;
+  assert.equal((await call("fn_self_approve_get", [admin])).on, true, "mặc định bật để chạy thử"); n++;
+  await fails("fn_self_approve_set", [keeper, false], /không có quyền/);
+  await call("fn_self_approve_set", [admin, false]); // các kiểm thử bên dưới theo quy định chạy thật: người đếm không tự duyệt
   await call("fn_sku_import", [admin, j([{ code: "t-a", name: "Khăn A", units_per_case: 24, cases_per_pallet: 24 }, { code: "T-B", name: "Khăn B", cases_per_pallet: 1 }, { code: "T-N", name: "Chưa có quy cách" }])]);
   await call("fn_sku_import", [admin, j([{ code: "T-A", name: "Khăn A mới" }])]);
   assert.equal((await q("select units_per_case u from skus where code='T-A'"))[0].u, 24, "nạp lại không có cột quy cách thì giữ quy cách cũ"); n++;
@@ -54,6 +57,13 @@ try {
   await fails("fn_count_decide", [staff, a.id, true, null], /không có quyền/);
   const own = await call("fn_count_submit", submit(keeper, "PL-E-01-06", [L({})]));
   await fails("fn_count_decide", [keeper, own.id, true, null], /tự duyệt/);
+  await call("fn_self_approve_set", [admin, true]);
+  const sg = await call("fn_self_approve_get", [keeper]); assert.equal(sg.on, true); assert.equal(sg.canSet, false); assert.equal(sg.by, "T-ADMIN"); n++;
+  await call("fn_count_decide", [keeper, own.id, false, "thử tự từ chối"]);
+  assert.equal((await q("select count(*)::int c from audit_logs where action='COUNT_SELF_REJECT' and ref=(select doc_no from lane_counts where id=$1)", [own.id]))[0].c, 1, "tự duyệt có ghi nhật ký"); n++;
+  await call("fn_self_approve_set", [admin, false]);
+  await call("fn_count_submit", submit(keeper, "PL-E-01-06", [L({})]));
+  await fails("fn_count_decide", [keeper, (await q("select id from lane_counts where lane_code='PL-E-01-06' and status='SUBMITTED'"))[0].id, true, null], /tự duyệt/);
   await fails("fn_count_decide", [keeper, a.id, false, " "], /lý do/);
   await call("fn_count_decide", [keeper, a.id, true, null]);
   await fails("fn_count_decide", [keeper, a.id, true, null], /đã được xử lý/);

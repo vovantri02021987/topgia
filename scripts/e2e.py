@@ -112,6 +112,11 @@ with sync_playwright() as pw:
     keeper.goto(BASE + "/office/count"); expect(keeper.locator("[data-doc]")).to_have_count(1)
     expect(keeper.locator("[data-doc]")).to_contain_text("605")
     keeper.screenshot(path=f"{SHOTS}/count.png")
+    expect(keeper.locator("[data-self-approve]")).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/count-chay-thu.png")
+    # công tắc chạy thử: Quản trị tắt thì cảnh báo biến mất; luật chạy thật (người đếm không tự duyệt) giữ cho các bước sau
+    admin.goto(BASE + "/office/users"); sw = admin.locator("[data-self-approve-switch]"); expect(sw).to_contain_text("BẬT"); admin.screenshot(path=f"{SHOTS}/cong-tac-tu-duyet-bat.png")
+    sw.get_by_role("button", name="Tắt chế độ chạy thử").click(); expect(sw).to_contain_text("TẮT"); admin.screenshot(path=f"{SHOTS}/cong-tac-tu-duyet-tat.png")
+    keeper.reload(); expect(keeper.locator("[data-doc]")).to_have_count(1); expect(keeper.locator("[data-self-approve]")).to_have_count(0)
     keeper.click("button:text-is('Duyệt')"); expect(keeper.locator("[role=status]")).to_contain_text("Đã duyệt")
     keeper.goto(BASE + "/office/stock"); expect(keeper.locator("tbody tr")).to_have_count(1); expect(keeper.locator("tbody")).to_contain_text("605")
     with keeper.expect_download() as dl: keeper.click("text=Xuất CSV")

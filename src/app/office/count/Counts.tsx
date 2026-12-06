@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { dmy, dt, fmt, rpc, useRpc } from "@/components/api";
-import { Err, Pager } from "@/components/ui";
+import { Err, Pager, SelfApproveNote, type SelfApprove } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { WAREHOUSES } from "@/lib/const";
 type C = { id: number; kind: string; docNo: string; lane: string; at: string; by: string; decider: string | null; note: string | null; systemQty: number; countQty: number; lines: { depth: number; sku: string; lot: string; exp: string | null; qty: number }[] };
@@ -10,6 +10,7 @@ export function Counts({ canApprove }: { canApprove: boolean }) {
   const { wh } = useWh();
   const [status, setStatus] = useState("SUBMITTED"), [page, setPage] = useState(1);
   const { data, error, reload } = useRpc<{ total: number; rows: C[] }>("count.list", { wh, status, page });
+  const sa = useRpc<SelfApprove>("selfApprove.get").data;
   const [msg, setMsg] = useState(""), [bad, setBad] = useState(""), [busy, setBusy] = useState(false), [notes, setNotes] = useState<Record<number, string>>({});
   async function decide(c: C, approve: boolean) {
     setBusy(true); setMsg(""); setBad("");
@@ -19,6 +20,7 @@ export function Counts({ canApprove }: { canApprove: boolean }) {
   return (<>
     <h1>Duyệt kiểm đếm · {WAREHOUSES[wh].name}</h1>
     <div className="row">{TABS.map(([k, t]) => <button key={k} className={"btn" + (k === status ? "" : " alt")} onClick={() => { setStatus(k); setPage(1); }}>{t}</button>)}<button className="btn alt" onClick={reload}>Tải lại</button></div>
+    <SelfApproveNote on={sa?.on} />
     {msg && <p className="msg" role="status">{msg}</p>}<Err e={bad || error} />
     {!canApprove && status === "SUBMITTED" && <p className="m">Bạn chỉ xem được phiếu. Thủ kho hoặc Quản trị mới duyệt.</p>}
     {data?.rows.length === 0 && <p className="m">Không có phiếu.</p>}
