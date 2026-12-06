@@ -24,7 +24,7 @@ export async function findSku(text: string): Promise<SkuHit> {
   if (!hit) throw new Error(r.total ? "Có nhiều hàng giống nhau. Chạm vào đúng tên hàng trong danh sách." : `Không có hàng nào mang mã hoặc tên "${text.trim()}"`);
   return hit;
 }
-/** Tên hàng ứng với mã đang có (mã gõ tay, quét, hoặc ô PL gán sẵn). */
+/** Tên hàng ứng với mã đang có (mã gõ tay, quét, hoặc hàng PL gán sẵn). */
 export function useSkuName(code: string) {
   const c = code.trim().toUpperCase();
   const [known, setKnown] = useState<Record<string, SkuHit>>({});
@@ -36,7 +36,7 @@ export function useSkuName(code: string) {
   return { name: sku?.name ?? "", perPallet: sku ? sku.perPallet : undefined, missing: !!c && !has && !!data && !found, remember: (s: SkuHit) => setKnown((k) => ({ ...k, [s.code]: s })) };
 }
 /**
- * Ô "Tên hàng": gõ một phần tên (có dấu hoặc không), chọn trong danh sách thì ra mã.
+ * Trường "Tên hàng": gõ một phần tên (có dấu hoặc không), chọn trong danh sách thì ra mã.
  * value = tên của mã đang chọn; sửa lại tên thì bỏ mã cũ (onType) để không gửi nhầm mã.
  */
 export function SkuName({ value = "", onPick, onType, readOnly, auto, onError }: { value?: string; onPick: (s: SkuHit) => void; onType?: () => void; readOnly?: boolean; auto?: boolean; onError?: (m: string) => void }) {

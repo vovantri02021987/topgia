@@ -8,9 +8,9 @@ import { LaneScan } from "./LaneScan";
 import { depthIn, DepthSelect, laneBlock, loadLane, lotText, QtyFields, qtyError, Suggest, suggestDepth, totalQty, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type LaneItems } from "./common";
 type Sku = { code: string; name: string; perPallet: number | null; uom: string; shelfLife: number | null };
 const BLANK = { lot: "", mfg: "", pallets: "", loose: "" };
-const STEPS = ["Hàng gì", "Bao nhiêu", "Cất vào ô nào", "Kiểm tra và xác nhận"];
+const STEPS = ["Hàng gì", "Bao nhiêu", "Cất vào hàng nào", "Kiểm tra và xác nhận"];
 const SOURCES = [["FACTORY", "Nhà máy"], ["OEM", "OEM / nhập khẩu"]] as const;
-/** Cất hàng mới nhập (nhà máy / OEM): chọn hàng → số lượng (lô nếu có) → quét ô cất → đọc lại, xác nhận. */
+/** Cất hàng mới nhập (nhà máy / OEM): chọn hàng → số lượng (lô nếu có) → quét hàng cất → đọc lại, xác nhận. */
 export function Receive({ initial }: { initial?: string }) {
   const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
   const [sku, setSku] = useState<Sku>(), [f, setF] = useState(BLANK), [source, setSource] = useState<string>("FACTORY"), [ref, setRef] = useState(""), [counted, setCounted] = useState(false);
@@ -52,7 +52,7 @@ export function Receive({ initial }: { initial?: string }) {
     try {
       const r = await rpc("stock.receive", { ...body, requestId: req.of(body) });
       setDone(`Đã cất ${fmt(r.qty)} ${UNIT} ${sku!.name} vào ${r.to} · ${r.docNo}`);
-      // Giữ hàng, lô, NSX để cất tiếp pallet sau; số lượng và ô phải nhập lại.
+      // Giữ hàng, lô, NSX để cất tiếp pallet sau; số lượng và hàng phải nhập lại.
       setDst(undefined); setCounted(false); setF({ ...f, pallets: "", loose: "" }); req.clear(); changed();
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -63,7 +63,7 @@ export function Receive({ initial }: { initial?: string }) {
   return (<>
     {done && <Done>{done}<br /><span className="m">Còn pallet cùng hàng thì nhập tiếp bên dưới.</span></Done>}
     <Steps names={STEPS} at={step} />
-    {dst && step < 4 && <p className="msg">Sẽ cất vào ô: <b>{dst.code}</b></p>}
+    {dst && step < 4 && <p className="msg">Sẽ cất vào hàng: <b>{dst.code}</b></p>}
     {step === 1 && <><div className="card"><ProductPick auto={!host} onPick={(s) => openSku(s.code)} onError={setErr} /></div><Problem e={err} /></>}
     {step === 2 && <>
       <ProductCard code={sku!.code} name={sku!.name} note={sku!.perPallet ? `1 pallet = ${fmt(sku!.perPallet)} ${UNIT}` : "chưa có quy cách pallet"} change={other} />
@@ -75,10 +75,10 @@ export function Receive({ initial }: { initial?: string }) {
         <details className="more" open={!!ref || (!sku!.shelfLife && !!f.mfg)}><summary>Thêm số phiếu giao{sku!.shelfLife ? "" : ", ngày sản xuất"} (không bắt buộc)</summary>
           <label className="lb" htmlFor="ref">Số phiếu giao / container</label><input id="ref" value={ref} onChange={(e) => setRef(e.target.value)} />{!sku!.shelfLife && mfg}</details></div>
       <Problem e={err} />
-      <button className="btn wide big" onClick={next}>{dst ? "Tiếp: kiểm tra lại →" : "Tiếp: chọn ô cất →"}</button></>}
+      <button className="btn wide big" onClick={next}>{dst ? "Tiếp: kiểm tra lại →" : "Tiếp: chọn hàng cất →"}</button></>}
     {step === 3 && <>
       <ProductCard code={sku!.code} name={sku!.name} note={`${lotText(lot)} · ${fmt(totalQty(f.pallets, f.loose, sku!.perPallet) ?? 0)} ${UNIT}`} />
-      <LaneScan key="dst" wh={wh} label="Quét tem ô cất hàng" onScan={openDst} /><Suggest wh={wh} sku={sku!.code} lot={lot} pick={openDst} />
+      <LaneScan key="dst" wh={wh} label="Quét tem đầu hàng cất hàng" onScan={openDst} /><Suggest wh={wh} sku={sku!.code} lot={lot} pick={openDst} />
       <Problem e={err} />
       <button className="btn alt wide" onClick={() => { setCounted(false); setErr(""); }}>← Sửa số lượng</button></>}
     {step === 4 && <>
@@ -90,7 +90,7 @@ export function Receive({ initial }: { initial?: string }) {
       {blocked && <p className="msg bad">{blocked}</p>}
       <Problem e={err} />
       <button className="btn wide big" disabled={busy || !!blocked} onClick={send}>{busy ? "Đang cất…" : "Đúng rồi, xác nhận cất"}</button>
-      <div className="two"><button className="btn alt" onClick={() => { setCounted(false); setErr(""); }}>Sửa số lượng</button><button className="btn alt" onClick={() => { setDst(undefined); setErr(""); }}>Đổi ô cất</button></div></>}
+      <div className="two"><button className="btn alt" onClick={() => { setCounted(false); setErr(""); }}>Sửa số lượng</button><button className="btn alt" onClick={() => { setDst(undefined); setErr(""); }}>Đổi hàng cất</button></div></>}
     {sku && <button className="link" onClick={() => { other(); setDst(undefined); setF(BLANK); setRef(""); }}>Hủy, làm lại từ đầu</button>}
   </>);
 }

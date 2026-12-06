@@ -51,7 +51,7 @@ export function WhMap({ wh, lanes: all, selected, to, cell, find = "", mini, zoo
   const tb = target?.bins.some((b) => b.x !== null) ? box(target.bins.filter((b) => b.x !== null)) : null;
   const ret = cfg.returnLane && lanes.some((l) => l.code === cfg.returnLane) ? cfg.marks.find((m) => m[0] === "return") : undefined;
   return (
-    <svg className={mini ? "map mini" : view ? "map focus" : "map" + (vb[2] > 90 ? " lg" : "")} style={mini ? undefined : zoom === 1 ? { maxHeight: view ? "calc(100vh - 330px)" : "max(720px, calc(100vh - 230px))" } : { width: `${zoom * 100}%` }} viewBox={view ? `${view.x} ${view.y} ${view.w} ${view.h}` : cfg.viewBox} role="img" aria-label={(mini ? "Vị trí ô " + selected + " trên sơ đồ " : "Sơ đồ vị trí ") + cfg.name}>
+    <svg className={mini ? "map mini" : view ? "map focus" : "map" + (vb[2] > 90 ? " lg" : "")} style={mini ? undefined : zoom === 1 ? { maxHeight: view ? "calc(100vh - 330px)" : "max(720px, calc(100vh - 230px))" } : { width: `${zoom * 100}%` }} viewBox={view ? `${view.x} ${view.y} ${view.w} ${view.h}` : cfg.viewBox} role="img" aria-label={(mini ? "Vị trí pallet " + selected + " trên sơ đồ " : "Sơ đồ vị trí ") + cfg.name}>
       <defs><pattern id="belt" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 .5H1" className="k-belt" /></pattern></defs>
       <g pointerEvents="none">{ORDER.flatMap((k) => cfg.marks.filter((m) => m[0] === k).map((m) => <Shape key={m.join("|")} m={m} bottom={bottom} />))}
         {cfg.arrows.map(([x, y, d]) => <path key={x + "-" + y} className="k-arrow" d="M-.8 -.55 .8 0 -.8 .55Z" transform={`translate(${x} ${y}) rotate(${d})`} />)}

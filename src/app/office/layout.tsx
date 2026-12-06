@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const GROUPS: { name: string; items: [string, string, string][] }[] = [
   { name: "Tổng quan", items: [["/office", "Tổng quan", "map.view"], ["/office/map", "Sơ đồ kho", "map.view"]] },
   { name: "Vận hành", items: [["/office/ops", "Cập nhật vị trí", "map.view"], ["/office/stocktake", "Đợt kiểm kê", "count.view"], ["/office/count", "Duyệt kiểm đếm", "count.view"], ["/mobile/count", "Màn hình PDA", "count.submit"]] },
-  { name: "Dữ liệu", items: [["/office/skus", "Mã hàng", "sku.view"], ["/office/stock", "Tồn kho", "stock.view"], ["/office/moves", "Thẻ kho", "stock.view"], ["/office/labels", "Tem ô", "label.print"]] },
+  { name: "Dữ liệu", items: [["/office/skus", "Mã hàng", "sku.view"], ["/office/stock", "Tồn kho", "stock.view"], ["/office/moves", "Thẻ kho", "stock.view"], ["/office/labels", "Tem đầu hàng", "label.print"]] },
   { name: "Cài đặt", items: [["/office/users", "Tài khoản", "user.manage"], ["/office/audit", "Nhật ký", "audit.view"]] },
 ];
 export default async function Office({ children }: { children: React.ReactNode }) {
