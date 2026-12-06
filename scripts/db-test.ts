@@ -139,7 +139,17 @@ try {
   // khóa ô
   await fails("fn_lane_lock", [staff, "8000", "PL-E-01-07", true, "x"], /không có quyền/);
   await fails("fn_lane_lock", [lead, "8000", "PL-E-01-07", true, " "], /lý do/);
+  const capPL = async (wh = "8000", zone = "PL") => (await call("fn_capacity", [keeper])).find((x: { wh: string; zone: string }) => x.wh === wh && x.zone === zone);
+  const sum = (x: { occupied: number; empty: number; locked: number }) => x.occupied + x.empty + x.locked;
+  const b0 = await capPL();
+  assert.equal(b0.bins, 549); assert.equal(sum(b0), 549); assert.equal((await capPL("8000", "PW")).bins, 1540); n += 3;
+  assert.equal(await call("fn_capacity", [staff]), null, "nhân viên đếm mù không thấy ô trống hay đầy"); n++;
+  const occ = (await q("select count(*)::int c from stock s join bins b on b.wh=s.wh and b.code=s.bin_code join lanes l on l.wh=b.wh and l.code=b.lane_code where l.wh='8000' and l.zone='PL' and l.locked_note is null"))[0].c;
+  assert.equal(b0.occupied, occ, "KPI có hàng khớp tồn thực"); n++;
   await call("fn_lane_lock", [lead, "8000", "PL-E-01-07", true, "hỏng nền"]);
+  const dep = (await q("select depth d from lanes where wh='8000' and code='PL-E-01-07'"))[0].d;
+  const b1 = await capPL();
+  assert.equal(b1.locked, b0.locked + dep); assert.equal(sum(b1), 549, "khóa ô: chuyển từ có hàng/trống sang đang khóa"); n += 2;
   await fails("fn_putaway", recv(staff, "PL-E-01-07", 2, { sku: "T-B", lot: "B1" }), /đang khóa/);
   await call("fn_move", mv(staff, "PL-E-01-07-01", "PL-E-01-08", 1, { sku: "T-B", lot: "B1", all: true }));
   assert.equal((await items(keeper, "PL-E-01-07")).items.length, 0, "ô khóa vẫn lấy hàng ra được"); n++;

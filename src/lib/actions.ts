@@ -15,6 +15,7 @@ function act<S extends z.ZodType>(schema: S, run: (me: number, input: z.infer<S>
 
 export const actions: Record<string, ReturnType<typeof act>> = {
   overview: act(z.object({ wh }), (me, i) => call("fn_overview", [me, i.wh])),
+  capacity: act(z.object({}), (me) => call("fn_capacity", [me])),
   map: act(z.object({ wh }), (me, i) => call("fn_map", [me, i.wh])),
   "lane.stock": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_stock", [me, i.wh, i.lane])),
   "lane.info": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_info", [me, i.wh, i.lane])),

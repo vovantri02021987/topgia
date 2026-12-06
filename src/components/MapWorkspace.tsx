@@ -46,7 +46,10 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   const lane = data?.find((l) => l.code === sel), here = info && info.code === sel ? info : null, view = tab.op === "view";
   const tabs: [Tab, string][] = !here ? [] : ([["view", "Xem", true], ["receive", "Cất hàng", here.can.receive && here.zone !== "QT" && !here.locked], ["move", "Chuyển hàng", here.can.move],
     ["count", here.can.qty ? "Sửa tồn" : "Đếm ô", here.can.count], ["lane", "Sửa ô", here.can.assign || here.can.lock || here.can.edit]] as const).filter((t) => t[2] || t[0] === tab.op).map((t) => [t[0], t[1]]);
-  const legend = (<><div className="row">{[["var(--pl)", "PL chưa đếm"], ["var(--pw)", "PW chưa đếm"], ["var(--wait)", "Chờ duyệt"], ["var(--full)", "Có hàng"], ["var(--card)", "Đã đếm, trống"], ["var(--locked)", "Đang khóa"]].map(([c, t]) => <span key={t} className="m"><i className="dot" style={{ background: c }} />{t}</span>)}
+  const sees = !!data?.some((l) => l.bins.some((b) => b.q !== null));
+  const dots = sees ? [["var(--full)", "Có hàng"], ["var(--pl)", "Chưa có hàng · PL"], ["var(--pw)", "Chưa có hàng · PW"], ["var(--locked)", "Đang khóa"]] : [["var(--pl)", "PL chưa đếm"], ["var(--pw)", "PW chưa đếm"], ["var(--done)", "Đã đếm"], ["var(--locked)", "Đang khóa"]];
+  const legend = (<><div className="row">{dots.map(([c, t]) => <span key={t} className="m"><i className="dot" style={{ background: c }} />{t}</span>)}
+    <span className="m"><i className="dot" style={{ background: "var(--card)", borderColor: "var(--wait)", borderWidth: 2 }} />Viền đỏ: chờ duyệt đếm</span>
     <span className="m"><i className="dot pin" />Sát cột</span></div><MapLegend wh={wh} /></>);
   return (<HostProvider value={host}>
     <h1>Sơ đồ {cfg.name}</h1><Err e={error} />
