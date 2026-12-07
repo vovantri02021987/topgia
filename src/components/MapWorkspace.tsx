@@ -10,6 +10,7 @@ import { LaneInfo } from "@/components/ops/LaneInfo";
 import { Move } from "@/components/ops/Move";
 import { Receive } from "@/components/ops/Receive";
 import { Err } from "@/components/ui";
+import { SkuLocate, type Locate } from "@/components/SkuLocate";
 import { useWh } from "@/components/Wh";
 import { MapLegend, type Lane } from "@/components/WhMap";
 import { WAREHOUSES } from "@/lib/const";
@@ -21,6 +22,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   const { data, error, reload } = useRpc<Lane[]>("map", { wh });
   const [sel, setSel] = useState(""), [bin, setBin] = useState(""), [info, setInfo] = useState<LaneItems | null>(null), [sku, setSku] = useState(""), [msg, setMsg] = useState(""), [bad, setBad] = useState("");
   const [tab, setTab] = useState<{ op: Tab; n: number; start: string; edit: boolean }>({ op: "view", n: 0, start: "", edit: false });
+  const [found, setFound] = useState<Locate | null>(null);
   const [marks, setMarks] = useState<{ from?: string; to?: string; spots?: string[] }>({});
   const panel = useRef<HTMLElement>(null), pickRef = useRef<Host["pick"]["current"]>(null), dirty = useRef(false), last = useRef(""), changed = useRef(() => {});
   async function load(code: string) {
@@ -47,6 +49,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   const tabs: [Tab, string][] = !here ? [] : ([["view", "Xem", true], ["receive", "Cất hàng", here.can.receive && here.zone !== "QT" && !here.locked], ["move", "Chuyển hàng", here.can.move],
     ["count", here.can.qty ? "Sửa tồn" : "Đếm hàng", here.can.count], ["lane", "Sửa hàng", here.can.assign || here.can.lock || here.can.edit]] as const).filter((t) => t[2] || t[0] === tab.op).map((t) => [t[0], t[1]]);
   const sees = !!data?.some((l) => l.bins.some((b) => b.q !== null));
+  const hits = useMemo(() => (found?.bins.length ? new Set(found.bins.map((b) => b.bin)) : undefined), [found]);
   const dots = sees ? [["var(--full)", "Có hàng"], ["var(--pl)", "Chưa có hàng · PL"], ["var(--pw)", "Chưa có hàng · PW"], ["var(--locked)", "Đang khóa"]] : [["var(--pl)", "PL chưa đếm"], ["var(--pw)", "PW chưa đếm"], ["var(--done)", "Đã đếm"], ["var(--locked)", "Đang khóa"]];
   const legend = (<><div className="row">{dots.map(([c, t]) => <span key={t} className="m"><i className="dot" style={{ background: c }} />{t}</span>)}
     <span className="m"><i className="dot" style={{ background: "var(--card)", borderColor: "var(--wait)", borderWidth: 2 }} />Viền đỏ: chờ duyệt đếm</span>
@@ -54,7 +57,8 @@ export function MapWorkspace({ office }: { office?: boolean }) {
   return (<HostProvider value={host}>
     <h1>Sơ đồ {cfg.name}</h1><Err e={error} />
     {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
-    <div className="maprow"><MapView wh={wh} lanes={data ?? []} selected={view ? sel : marks.from} to={view ? undefined : marks.to} spots={view ? undefined : marks.spots} cell={bin} onPick={pick} />
+    {sees && <SkuLocate wh={wh} rev={data} onFound={setFound} onPick={pick} />}
+    <div className="maprow"><MapView wh={wh} lanes={data ?? []} hits={hits} laneFind={!sees /* ô tìm cũ ẩn khi đã có ô tìm mã hàng; đổi thành true để hiện lại */} selected={view ? sel : marks.from} to={view ? undefined : marks.to} spots={view ? undefined : marks.spots} cell={bin} onPick={pick} />
       <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
         {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí pallet · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn vị trí ${bin.slice(-2)}` : ""}</p>
           {lane.locked && <p className="msg bad">Hàng đang khóa: {lane.locked}</p>}</>}
