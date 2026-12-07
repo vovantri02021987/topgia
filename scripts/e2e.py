@@ -270,8 +270,26 @@ with sync_playwright() as pw:
     keeper.screenshot(path=f"{SHOTS}/cat-nhieu-1-chon.png")
     keeper.locator("aside [data-spots] button", has_text="Tiếp: kiểm tra lại").click(); expect(keeper.locator("aside dl.summary")).to_contain_text("3 vị trí pallet")
     keeper.screenshot(path=f"{SHOTS}/cat-nhieu-2-kiem-tra.png")
+    # mỗi vị trí một số lượng riêng: sửa vị trí PW-G-01-07-14 thành 5 thùng lẻ, các vị trí khác giữ mặc định
+    expect(keeper.locator("aside .qgrid .qrow")).to_have_count(3)
+    before = keeper.locator("aside dl.summary").inner_text()
+    keeper.locator("aside .qgrid input[aria-label='Số thùng/kiện lẻ PW-G-01-07-14']").fill("5")
+    assert keeper.locator("aside dl.summary").inner_text() != before, "tổng không đổi khi sửa số lượng riêng"
+    keeper.screenshot(path=f"{SHOTS}/cat-nhieu-2b-so-luong-rieng.png")
+    keeper.locator("aside .qgrid input[aria-label='Số pallet nguyên PW-G-01-06-14']").fill("x")
+    keeper.locator("aside button", has_text="xác nhận cất").click(); expect(keeper.locator("aside [role=alert]")).to_contain_text("PW-G-01-06-14")
+    keeper.locator("aside .qgrid input[aria-label='Số pallet nguyên PW-G-01-06-14']").fill("1")
     keeper.locator("aside button", has_text="xác nhận cất").click(); expect(keeper.locator("aside [role=status]")).to_contain_text("vào 3 vị trí pallet")
     keeper.screenshot(path=f"{SHOTS}/cat-nhieu-3-xong.png")
+    # đếm / sửa tồn nhiều vị trí một lượt: mỗi vị trí số lượng riêng, vị trí trống bị bỏ qua
+    aside.get_by_role("button", name="Xem", exact=True).click(); keeper.locator("rect[data-lane='PW-G-01-08']").nth(13).click(); aside.get_by_role("button", name="Sửa tồn", exact=True).click()
+    keeper.locator("button", has_text="Hàng này còn hàng hóa khác").click(); expect(keeper.locator("#skuname")).to_be_visible(); keeper.fill("#skuname", "TG-KT01"); keeper.press("#skuname", "Enter")
+    keeper.locator("aside input[type=checkbox]").check(); expect(keeper.locator("aside .qgrid .qrow")).to_have_count(14)
+    keeper.locator("aside .qgrid input[aria-label='Số thùng/kiện lẻ 03']").fill("7"); keeper.locator("aside .qgrid input[aria-label='Số thùng/kiện lẻ 05']").fill("9")
+    keeper.locator("aside .qgrid input[aria-label='Số thùng/kiện lẻ 06']").fill("1.5"); nxt(keeper); expect(keeper.locator("aside [role=alert]")).to_contain_text("Vị trí 06")
+    keeper.locator("aside .qgrid input[aria-label='Số thùng/kiện lẻ 06']").fill(""); keeper.screenshot(path=f"{SHOTS}/dem-nhieu-1-nhap.png"); nxt(keeper)
+    expect(keeper.locator("aside .counted")).to_have_count(2); expect(keeper.locator("aside .counted").first).to_contain_text("03"); keeper.screenshot(path=f"{SHOTS}/dem-nhieu-2-kiem-tra.png")
+    keeper.once("dialog", lambda d: d.accept()); keeper.locator("aside button", has_text="Hủy, quét hàng khác").click()
     # đếm tồn theo tên hàng: chọn tên ra mã, sửa tên thì bỏ mã cũ, gõ mã thì hiện tên
     staff.goto(BASE + "/mobile/count"); scan("8000:PW-G-01-02")
     staff.fill("#skuname", "khan giay"); staff.locator(".hits button.item").first.click()

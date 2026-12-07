@@ -2,7 +2,8 @@
 import { useEffect, useRef } from "react";
 import { Camera } from "@/components/Scanner";
 import { findSku, SkuName, type SkuHit } from "./SkuName";
-import { two } from "./common";
+import { fmt } from "@/components/api";
+import { totalQty, two } from "./common";
 /** Các mảnh dùng chung cho thao tác từng bước: mỗi màn chỉ hỏi một việc. */
 export function Steps({ names, at }: { names: string[]; at: number }) {
   return (<div className="steps"><p><span>Bước {at}/{names.length}</span> <b>{names[at - 1]}</b></p>
@@ -30,3 +31,15 @@ export function DepthChips({ depth, value, set }: { depth: number; value: number
 }
 /** Bảng "đọc lại trước khi bấm". */
 export const Summary = ({ rows }: { rows: [string, React.ReactNode][] }) => <dl className="card summary">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+
+/** Bảng nhập số lượng riêng cho từng vị trí pallet: mỗi dòng 2 ô (pallet nguyên, thùng/kiện lẻ) và tổng. */
+export type QtyRow = { id: string; label: string; pallets: string; loose: string };
+export function QtyGrid({ rows, per, onChange, error }: { rows: QtyRow[]; per: number | null | undefined; onChange: (id: string, p: { pallets?: string; loose?: string }) => void; error?: (r: QtyRow) => string }) {
+  return (<div className="qgrid" role="group" aria-label="Số lượng từng vị trí pallet">{rows.map((r) => {
+    const bad = error?.(r) ?? "", ok = /^\d*$/.test(r.pallets) && /^\d*$/.test(r.loose), t = ok ? totalQty(r.pallets, r.loose, per) : null;
+    return (<div className={"qrow" + (r.label.length <= 3 ? " s" : "") + (bad ? " bad" : "")} key={r.id}><b className="code">{r.label}</b>
+      <label><span className="m">Pallet</span><input inputMode="numeric" placeholder="Pallet" aria-label={`Số pallet nguyên ${r.label}`} value={r.pallets} onChange={(e) => onChange(r.id, { pallets: e.target.value })} /></label>
+      <label><span className="m">Lẻ</span><input inputMode="numeric" placeholder="Lẻ" aria-label={`Số thùng/kiện lẻ ${r.label}`} value={r.loose} onChange={(e) => onChange(r.id, { loose: e.target.value })} /></label>
+      <span className="m qtot">{t === null || !(+r.pallets || +r.loose) ? "–" : fmt(t)}</span>{bad && <span className="m err">{bad}</span>}</div>);
+  })}</div>);
+}

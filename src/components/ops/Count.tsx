@@ -3,7 +3,7 @@ import { useState } from "react";
 import { fmt, rpc } from "@/components/api";
 import { useWh } from "@/components/Wh";
 import type { Wh } from "@/lib/const";
-import { Done, DepthChips, Problem, ProductCard, ProductPick, Steps } from "./flow";
+import { Done, DepthChips, Problem, ProductCard, ProductPick, QtyGrid, Steps } from "./flow";
 import { useHost, useMapChanged, useMapDirty, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
 import { useSkuName } from "./SkuName";
@@ -20,7 +20,7 @@ const blank = (i: Info, depth = 0): Line => ({ depth: depth || (i.depth === 1 ? 
 export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
   const { wh, setWh } = useWh(), tag = useTag(), req = useRequestId();
   const [info, setInfo] = useState<Info>(), [lines, setLines] = useState<Line[]>([]), [f, setF] = useState<Line>(), [at, setAt] = useState(-1), [kind, setKind] = useState<"COUNT" | "EDIT">("COUNT");
-  const [view, setView] = useState<"form" | "review" | "empty">("form");
+  const [view, setView] = useState<"form" | "review" | "empty">("form"), [bulk, setBulk] = useState(false), [grid, setGrid] = useState<Record<number, { pallets: string; loose: string }>>({});
   const [err, setErr] = useState(""), [done, setDone] = useState(""), [busy, setBusy] = useState(false);
   const host = useHost(), changed = useMapChanged(), product = useSkuName(f?.sku ?? "");
   useLockWh(!!info); useMapMarks(info?.code); useMapDirty(lines.length > 0);
@@ -34,7 +34,7 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
     try {
       const t = tag(raw), i = { ...(await rpc<Omit<Info, "wh">>("lane.info", { wh: t.wh, lane: t.code })), wh: t.wh };
       if (t.wh !== wh) setWh(t.wh);
-      setInfo(i); setLines([]); setKind("COUNT"); setView("form"); setAt(-1); setF(blank(i, depthIn(t.code, i.code))); req.clear();
+      setInfo(i); setBulk(false); setGrid({}); setLines([]); setKind("COUNT"); setView("form"); setAt(-1); setF(blank(i, depthIn(t.code, i.code))); req.clear();
       if (load && i.canEdit && !i.pending) await current(i);
     } catch (e) { setErr((e as Error).message); }
   }
@@ -61,6 +61,21 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
     const line = { ...f!, sku, lot, name: product.name, perPallet: product.perPallet };
     setLines(at < 0 ? [...lines, line] : lines.map((l, j) => (j === at ? line : l))); setView("review"); setAt(-1);
   }
+  /** Nhập nhiều vị trí một lượt: mỗi vị trí có số lượng riêng, ô bỏ trống = vị trí đó không có hàng này. */
+  function keepBulk() {
+    setErr("");
+    const sku = f!.sku, lot = f!.lot.trim().toUpperCase();
+    if (!sku) return setErr("Chọn hàng trước: gõ tên hàng rồi chạm vào đúng tên");
+    const rows = Array.from({ length: info!.depth }, (_, i) => i + 1).map((d) => ({ d, q: grid[d] ?? { pallets: "", loose: "" } })).filter((r) => r.q.pallets.trim() || r.q.loose.trim());
+    if (!rows.length) return setErr("Nhập số lượng cho ít nhất một vị trí pallet");
+    for (const r of rows) { const bad = qtyError(r.q.pallets, r.q.loose, product.perPallet); if (bad) return setErr(`Vị trí ${two(r.d)}: ${bad}`); }
+    if (rows.some((r) => +r.q.pallets) && product.perPallet === undefined) return setErr(product.missing ? "Chưa có mã hàng này trong danh mục" : "Đang tra quy cách pallet, bấm lại sau giây lát");
+    if (info!.zone === "PL" && lines.some((l) => l.sku !== sku)) return setErr("Hàng thuộc khu nhặt hàng (PL) chỉ được chứa 1 loại hàng hóa");
+    const mine = new Set(rows.map((r) => r.d));
+    const keepOld = lines.filter((l) => !(mine.has(l.depth) && l.sku === sku && l.lot === lot));
+    setLines([...keepOld, ...rows.map((r) => ({ depth: r.d, sku, lot, mfg: f!.mfg, exp: f!.exp, pallets: r.q.pallets, loose: r.q.loose, name: product.name, perPallet: product.perPallet }))]);
+    setGrid({}); setBulk(false); setView("review"); setAt(-1);
+  }
   function write(line: Line, index = -1) { setF(line); setAt(index); setView("form"); setErr(""); }
   async function send() {
     setBusy(true); setErr("");
@@ -82,12 +97,17 @@ export function Count({ initial, edit }: { initial?: string; edit?: boolean }) {
       {!f.sku ? <div className="card"><ProductPick auto={!host} onPick={(s) => { product.remember(s); set({ sku: s.code, exp: null }); }} onError={setErr} /></div> : <>
         <ProductCard code={f.sku} name={product.name || f.name || ""} note={fixed(info) ? "hàng hóa cố định của hàng này" : undefined} change={fixed(info) ? undefined : () => set({ sku: "", exp: null, name: undefined })} />
         <div className="card">
-          {info.depth > 1 && <DepthChips depth={info.depth} value={f.depth} set={(d) => set({ depth: d })} />}
+          {info.depth > 1 && at < 0 && <label className="chk"><input type="checkbox" checked={bulk} onChange={(e) => { setBulk(e.target.checked); setErr(""); }} /> Nhập nhiều vị trí pallet cùng lúc <span className="m">(mỗi vị trí một số lượng riêng)</span></label>}
+          {info.depth > 1 && !bulk && <DepthChips depth={info.depth} value={f.depth} set={(d) => set({ depth: d })} />}
           <label className="lb" htmlFor="lot">Số lô (không bắt buộc)</label><input id="lot" placeholder="Không thấy số lô thì bỏ trống" value={f.lot} onChange={(e) => set({ lot: e.target.value, exp: null })} autoCapitalize="characters" autoComplete="off" />
           <details className="more" open={!!f.mfg}><summary>Thêm ngày sản xuất (không bắt buộc)</summary><label className="lb" htmlFor="mfg">Ngày sản xuất</label><input id="mfg" type="date" value={f.mfg} onChange={(e) => set({ mfg: e.target.value, exp: null })} /></details>
-          <QtyFields pallets={f.pallets} loose={f.loose} per={product.perPallet} onPallets={(v) => set({ pallets: v })} onLoose={(v) => set({ loose: v })} /></div></>}
+          {bulk ? <><p className="m">Nhập số lượng ở từng vị trí pallet (01 sát lối đi). Vị trí không có hàng này thì để trống.</p>
+            <QtyGrid rows={Array.from({ length: info.depth }, (_, i) => i + 1).map((d) => ({ id: String(d), label: two(d), pallets: grid[d]?.pallets ?? "", loose: grid[d]?.loose ?? "" }))} per={product.perPallet}
+              onChange={(id, p) => { setErr(""); setGrid({ ...grid, [+id]: { pallets: grid[+id]?.pallets ?? "", loose: grid[+id]?.loose ?? "", ...p } }); }} />
+            <p className="total"><span className="lb">Tổng các vị trí đã nhập</span> <output>{fmt(Object.values(grid).reduce((n, q) => n + (/^\d*$/.test(q.pallets) && /^\d*$/.test(q.loose) ? totalQty(q.pallets, q.loose, product.perPallet) ?? 0 : 0), 0))} {UNIT}</output></p></>
+            : <QtyFields pallets={f.pallets} loose={f.loose} per={product.perPallet} onPallets={(v) => set({ pallets: v })} onLoose={(v) => set({ loose: v })} />}</div></>}
       <Problem e={err} />
-      {f.sku && <button className="btn wide big" onClick={keep}>Tiếp: kiểm tra lại →</button>}
+      {f.sku && <button className="btn wide big" onClick={bulk ? keepBulk : keep}>Tiếp: kiểm tra lại →</button>}
       {lines.length ? <button className="btn alt wide" onClick={() => { setView("review"); setErr(""); }}>← Quay lại, bỏ phần đang nhập</button> : <>
         {kind === "COUNT" && <button className="btn alt wide" onClick={() => { setView("empty"); setErr(""); }}>Hàng này không có hàng hóa</button>}
         {info.canEdit && kind === "COUNT" && <button className="link" onClick={() => current(info).catch((e) => setErr(e.message))}>Sửa số đang ghi trên máy</button>}</>}</>}

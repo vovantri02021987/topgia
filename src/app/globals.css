@@ -95,3 +95,6 @@ dl.summary{padding:4px 14px;border:2px solid var(--brand);font-size:16px}.summar
 @media screen{:root[data-theme=dark] .btn.alt.danger{color:#ff8a80}:root[data-theme=dark] .done>div>b{color:var(--tealInk)}}
 
 .chk{display:flex;gap:.5rem;align-items:flex-start;flex-wrap:wrap;margin:.5rem 0;font-weight:600}.chk input{width:1.4rem;height:1.4rem;flex:none}
+
+.qgrid{display:flex;flex-direction:column;gap:6px;margin:8px 0}.qrow{display:grid;grid-template-columns:1fr 1fr 64px;gap:6px;align-items:end;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card)}.qrow input{width:100%;min-height:44px}.qrow label{display:flex;flex-direction:column}.qrow .code{grid-column:1/-1;font-size:14px}.qrow .qtot{text-align:right;font-weight:700}.qrow.bad{border-color:#c82828}.qrow .err{grid-column:1/-1;color:#c82828}
+.qrow.s{grid-template-columns:36px 1fr 1fr 56px;align-items:center;padding:4px 6px}.qrow.s .code{grid-column:auto}.qrow.s label>.m{display:none}.qrow.s input{min-height:40px}
