@@ -58,7 +58,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
     <h1>Sơ đồ {cfg.name}</h1><Err e={error} />
     {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
     {sees && <SkuLocate wh={wh} rev={data} onFound={setFound} onPick={pick} />}
-    <div className="maprow"><MapView wh={wh} lanes={data ?? []} hits={hits} selected={view ? sel : marks.from} to={view ? undefined : marks.to} spots={view ? undefined : marks.spots} cell={bin} onPick={pick} />
+    <div className="maprow"><MapView wh={wh} lanes={data ?? []} hits={hits} laneFind={!sees /* ô tìm cũ ẩn khi đã có ô tìm mã hàng; đổi thành true để hiện lại */} selected={view ? sel : marks.from} to={view ? undefined : marks.to} spots={view ? undefined : marks.spots} cell={bin} onPick={pick} />
       <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
         {view && <><h2>{lane.code}</h2><p className="m">{lane.depth} vị trí pallet · {ZONE[lane.zone]}{bin !== lane.code ? ` · đang chọn vị trí ${bin.slice(-2)}` : ""}</p>
           {lane.locked && <p className="msg bad">Hàng đang khóa: {lane.locked}</p>}</>}
