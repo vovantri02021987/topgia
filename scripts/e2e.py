@@ -124,6 +124,13 @@ with sync_playwright() as pw:
     keeper.goto(BASE + "/office/map"); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(2089)
     keeper.locator("rect[data-lane='PL-E-01-05']").first.click(); expect(keeper.locator("aside tbody")).to_contain_text("L261201")
     keeper.screenshot(path=f"{SHOTS}/map.png", full_page=True)
+    # Tìm mã hàng trên sơ đồ: gõ tên không dấu -> một mã khớp -> mọi vị trí chứa mã được tô sáng
+    f = keeper.get_by_label("Tìm mã hàng hoặc tên hàng"); f.fill("TG-KG01")
+    expect(keeper.locator("svg.map .c.hit")).to_have_count(1); expect(keeper.locator(".skulocate")).to_contain_text("PL-E-01-05-01")
+    keeper.screenshot(path=f"{SHOTS}/map-tim-ma-hang.png", full_page=True)
+    keeper.locator(".skulocate .chip").first.click(); expect(keeper.locator("aside h2")).to_contain_text("PL-E-01-05")
+    keeper.get_by_role("button", name="Xóa").first.click(); expect(keeper.locator("svg.map .c.hit")).to_have_count(0)
+    f.fill("zzzz-khong-co"); expect(keeper.get_by_text("Không thấy mã hàng nào khớp.")).to_be_visible(); keeper.get_by_role("button", name="Xóa").first.click()
     keeper.emulate_media(color_scheme="dark"); keeper.screenshot(path=f"{SHOTS}/map-dark.png"); keeper.emulate_media(color_scheme="light")
     keeper.locator("rect[data-area='QT-HOAN']").click(); expect(keeper.locator("aside h2")).to_have_text("QT-HOAN")
     keeper.click("[aria-label='Phóng to']"); expect(keeper.locator(".zoom .m")).to_have_text("150%"); keeper.click("[aria-label='Thu nhỏ']")
@@ -238,6 +245,8 @@ with sync_playwright() as pw:
     keeper.fill("[aria-label='Tìm trong thẻ kho']", "KHONGCO"); expect(keeper.get_by_text("Chưa có biến động")).to_be_visible()
     # cập nhật trực tiếp trên sơ đồ: bấm hàng nào thao tác hàng đó
     keeper.goto(BASE + "/office/map"); keeper.select_option("[aria-label='Kho']", "8000")
+    keeper.get_by_label("Tìm mã hàng hoặc tên hàng").fill("khau trang 4d"); expect(keeper.locator(".skulocate")).to_contain_text("vị trí pallet ở")
+    assert keeper.locator("svg.map .c.hit").count() >= 2; keeper.screenshot(path=f"{SHOTS}/map-tim-nhieu-vi-tri.png", full_page=True); keeper.get_by_role("button", name="Xóa").first.click()
     pw = keeper.locator("rect[data-lane='PW-G-01-01']"); pl = keeper.locator("rect[data-lane='PL-E-01-07']"); aside = keeper.locator("aside")
     pw.nth(12).click(); aside.get_by_role("button", name="Cất hàng", exact=True).click()
     expect(aside).to_contain_text("Sẽ cất vào hàng: PW-G-01-01")

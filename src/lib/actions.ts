@@ -17,6 +17,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   overview: act(z.object({ wh }), (me, i) => call("fn_overview", [me, i.wh])),
   capacity: act(z.object({}), (me) => call("fn_capacity", [me])),
   map: act(z.object({ wh }), (me, i) => call("fn_map", [me, i.wh])),
+  "stock.locate": act(z.object({ wh, sku: code }), (me, i) => call("fn_stock_locate", [me, i.wh, i.sku])),
   "lane.stock": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_stock", [me, i.wh, i.lane])),
   "lane.info": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_info", [me, i.wh, i.lane])),
   "sku.list": act(z.object({ q, page }), (me, i) => call("fn_sku_list", [me, i.q, i.page])),
