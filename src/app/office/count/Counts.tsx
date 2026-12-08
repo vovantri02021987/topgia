@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-import { dmy, dt, fmt, rpc, useRpc } from "@/components/api";
+import { dt, fmt, rpc, useRpc } from "@/components/api";
 import { Err, Pager, SelfApproveNote, type SelfApprove } from "@/components/ui";
 import { useWh } from "@/components/Wh";
 import { WAREHOUSES } from "@/lib/const";
-type C = { id: number; kind: string; docNo: string; lane: string; at: string; by: string; decider: string | null; note: string | null; systemQty: number; countQty: number; lines: { depth: number; sku: string; lot: string; exp: string | null; qty: number }[] };
+type C = { id: number; kind: string; docNo: string; lane: string; at: string; by: string; decider: string | null; note: string | null; systemQty: number; countQty: number; lines: { depth: number; sku: string; name: string; packSpec: string | null; uom: string; lot: string; exp: string | null; qty: number }[] };
 const TABS = [["SUBMITTED", "Chờ duyệt"], ["APPROVED", "Đã duyệt"], ["REJECTED", "Từ chối"]];
 export function Counts({ canApprove }: { canApprove: boolean }) {
   const { wh } = useWh();
@@ -38,7 +38,7 @@ export function Counts({ canApprove }: { canApprove: boolean }) {
     {data?.rows.map((c) => <div className="card" key={c.id} data-doc={c.docNo}>
       <h2>{c.lane} · {c.docNo}{c.kind === "EDIT" && <span className="tag">Sửa tồn trực tiếp</span>}</h2><p className="m">{c.by} đếm lúc {dt(c.at)}{c.decider ? ` · xử lý: ${c.decider}` : ""}{c.note ? ` · ${c.note}` : ""}</p>
       {status === "SUBMITTED" && <p>Tồn hệ thống <b>{fmt(c.systemQty)}</b> → đếm được <b>{fmt(c.countQty)}</b> (lệch {c.countQty - c.systemQty > 0 ? "+" : ""}{fmt(c.countQty - c.systemQty)})</p>}
-      {c.lines.length ? <div className="sc"><table><thead><tr><th>Vị trí</th><th>Mã hàng</th><th>Lô</th><th>HSD</th><th className="num">Số lượng (thùng/kiện)</th></tr></thead><tbody>{c.lines.map((l, i) => <tr key={i}><td>{l.depth}</td><td>{l.sku}</td><td>{l.lot || "—"}</td><td>{dmy(l.exp)}</td><td className="num">{fmt(l.qty)}</td></tr>)}</tbody></table></div> : <p><b>Hàng trống</b></p>}
+      {c.lines.length ? <div className="sc"><table><thead><tr><th>Vị trí</th><th>Mã hàng</th><th>Tên hàng</th><th>Quy cách đóng gói</th><th className="num">Số lượng</th><th>Đơn vị tính</th></tr></thead><tbody>{c.lines.map((l, i) => <tr key={i}><td>{l.depth}</td><td>{l.sku}</td><td>{l.name}</td><td>{l.packSpec || "—"}</td><td className="num">{fmt(l.qty)}</td><td>{l.uom}</td></tr>)}</tbody></table></div> : <p><b>Hàng trống</b></p>}
       {canApprove && status === "SUBMITTED" && <div className="row" style={{ marginTop: 10 }}><button className="btn go" disabled={busy} onClick={() => decide(c, true)}>Duyệt</button><input placeholder="Lý do từ chối" value={notes[c.id] ?? ""} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} /><button className="btn red" disabled={busy} onClick={() => decide(c, false)}>Từ chối</button></div>}
     </div>)}
     {data && <Pager page={page} total={data.total} size={50} set={setPage} />}
