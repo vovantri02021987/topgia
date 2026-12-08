@@ -1,12 +1,12 @@
 /* Bảng màu theo identity sheet Topgia: cam #E88838, đỏ #C82828, ngọc #08A888, mực #2A2623, kem #F5F1EA. */
 :root{--go:#0c9244;--bg:#f5f1ea;--card:#fff;--ink:#2a2623;--mute:#665e56;--line:#e3dbcf;--brand:#e88838;--brandInk:#2a2623;--soft:#fbeada;--teal:#08a888;--tealInk:#05705a;--bad:#c82828;
 --logo-orange:#e88838;--logo-red:#c82828;--logo-teal:#08a888;
---pl:#f8d0a6;--pw:#ddd0bc;--full:#08a888;--wait:#c82828;--done:#08a888;--locked:#6f6a65;
+--pl:#f8d0a6;--pw:#ddd0bc;--full:#08a888;--wait:#c82828;--done:#08a888;--locked:#6f6a65;--g0:#9aa0a6;--g1:#4e79a7;--g2:#f28e2b;--g3:#59a14f;--g4:#b07aa1;--g5:#76b7b2;--g6:#ff9da7;--g7:#edc948;--g8:#9c755f;--g9:#e0417a;
 --floor:#fcfaf6;--aisle:#eee7da;--lane:#b9a98f;--wall:#2a2623;--area:#e9e4dc;--areaLine:#c9bfb0;--ret:#f6dada;--stage:#fdeedd;--belt:#5c544c;--beltBg:#d8d0c4;color-scheme:light}
 /* Giao diện tối theo nút Sáng/Tối (data-theme trên <html>). Chỉ áp dụng trên màn hình: bản in luôn dùng bảng màu sáng. */
 @media screen{:root[data-theme=dark]{--bg:#1c1917;--card:#2a2623;--ink:#f5f1ea;--mute:#bfb5aa;--line:#47403a;--soft:#4a3523;--tealInk:#4fd3b6;--bad:#c83434;
 --logo-red:#e24b4b;--logo-teal:#2fc9a8;
---pl:#7a4f2b;--pw:#5d5348;--full:#14b593;--wait:#ef5350;--done:#14b593;--locked:#a49c94;
+--pl:#7a4f2b;--pw:#5d5348;--full:#14b593;--wait:#ef5350;--done:#14b593;--locked:#a49c94;--g0:#b4b9be;--g1:#79a3d0;--g2:#f5a85a;--g3:#7cc171;--g4:#c99dbd;--g5:#97d0cb;--g6:#ffb5bd;--g7:#f2d86f;--g8:#bb9580;--g9:#ef6d9b;
 --floor:#221f1c;--aisle:#35302b;--lane:#7d7164;--wall:#f5f1ea;--area:#3a342f;--areaLine:#5a5149;--ret:#4d2a2a;--stage:#43311f;--belt:#d8d0c4;--beltBg:#534a42;color-scheme:dark}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}

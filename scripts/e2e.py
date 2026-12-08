@@ -59,6 +59,10 @@ with sync_playwright() as pw:
     admin.goto(BASE + "/office/skus")
     admin.fill("[aria-label='Danh mục mã hàng']", "Mã SP (gốc)\tTên sản phẩm\tĐVT / quy cách\nTG-KG01\tKhăn giấy rút 3 lớp\tLên chuyền\tGói\t24\t60\t1095\nTG-KT01\tKhẩu trang 4D\t\tHộp\t1\t50\nMASK-02\tKhẩu trang trẻ em")
     admin.click("button:text-is('Nạp')"); expect(admin.locator("[role=status]")).to_contain_text("Đã nạp 3 mã")
+    expect(admin.get_by_role("button", name="Chưa phân nhóm 2")).to_be_visible(); expect(admin.locator("tr", has_text="TG-KG01")).to_contain_text("Giấy ăn")  # đoán theo tên
+    admin.get_by_label("Nhóm hàng của TG-KG01").select_option("Mẹ và bé"); expect(admin.locator("[role=status]")).to_contain_text("Đã đổi nhóm của TG-KG01")
+    admin.get_by_role("button", name="Mẹ và bé 1").click(); expect(admin.locator("tbody tr")).to_have_count(1); expect(admin.locator("tbody")).to_contain_text("TG-KG01")
+    admin.screenshot(path=f"{SHOTS}/nhom-hang.png", full_page=True); admin.get_by_role("button", name="Tất cả").click()
     expect(admin.locator("tr", has_text="TG-KG01")).to_contain_text("Lên chuyền")
     admin.fill("[aria-label='Danh sách gán hàng']", "PL-E-01-05\tTG-KG01\nPL-H-03-01\tTG-KG01")
     admin.click("button:text-is('Gán')"); expect(admin.locator("p[role=alert]")).to_contain_text("Không có hàng")
@@ -132,6 +136,11 @@ with sync_playwright() as pw:
     keeper.locator(".skulocate .chip").first.click(); expect(keeper.locator("aside h2")).to_contain_text("PL-E-01-05")
     keeper.get_by_role("button", name="Xóa").first.click(); expect(keeper.locator("svg.map .c.hit")).to_have_count(0)
     f.fill("zzzz-khong-co"); expect(keeper.get_by_text("Không thấy mã hàng nào khớp.")).to_be_visible(); keeper.get_by_role("button", name="Xóa").first.click()
+    # Màu theo nhóm hàng: vị trí có hàng tô màu nhóm (TG-KG01 = Mẹ và bé -> --g6), chú giải liệt kê 9 nhóm
+    keeper.get_by_role("button", name="Nhóm hàng").click(); expect(keeper.get_by_text("Chưa phân nhóm").last).to_be_visible()
+    expect(keeper.locator(".legend ~ *, .row .m").filter(has_text="Mẹ và bé").first).to_be_visible()
+    assert keeper.locator("rect[data-lane='PL-E-01-05']").first.evaluate("e=>e.closest('svg').querySelectorAll('rect[style*=\"--g\"],rect[fill*=\"--g\"]').length") >= 1
+    keeper.screenshot(path=f"{SHOTS}/map-mau-nhom-hang.png", full_page=True); keeper.get_by_role("button", name="Trạng thái").click()
     keeper.emulate_media(color_scheme="dark"); keeper.screenshot(path=f"{SHOTS}/map-dark.png"); keeper.emulate_media(color_scheme="light")
     keeper.locator("rect[data-area='QT-HOAN']").click(); expect(keeper.locator("aside h2")).to_have_text("QT-HOAN")
     keeper.click("[aria-label='Phóng to']"); expect(keeper.locator(".zoom .m")).to_have_text("150%"); keeper.click("[aria-label='Thu nhỏ']")
