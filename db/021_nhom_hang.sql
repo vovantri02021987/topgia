@@ -12,7 +12,7 @@ create or replace function fn_sku_auto_category(p_code text, p_name text) return
   select case
     when p_name ~* 'giấy ăn|giấy vệ sinh|giấy rút|giấy baby' then 'Giấy ăn & giấy vệ sinh'
     when p_name ~* '(quà|lì xì|红包|gấu bông|thú nhồi|thú bông|vịt bông|băng đô|gối ôm)' then 'Quà tặng'
-    when p_name ~* 'carton.*(mino|bịch)' then 'Giấy ăn & giấy vệ sinh'
+    when p_name ~* 'carton' then 'Vật tư in tem & thiết bị'
     when p_name ~* 'thùng đá' then 'Gia dụng & tiện ích'
     when left(p_code, 6) = '020101' then 'Giấy ăn & giấy vệ sinh'
     when left(p_code, 6) in ('020102', '020103') then 'Khăn ướt, khăn mặt & chăm sóc cá nhân'

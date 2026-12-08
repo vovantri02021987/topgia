@@ -136,6 +136,11 @@ with sync_playwright() as pw:
     keeper.locator(".skulocate .chip").first.click(); expect(keeper.locator("aside h2")).to_contain_text("PL-E-01-05")
     keeper.get_by_role("button", name="Xóa").first.click(); expect(keeper.locator("svg.map .c.hit")).to_have_count(0)
     f.fill("zzzz-khong-co"); expect(keeper.get_by_text("Không thấy mã hàng nào khớp.")).to_be_visible(); keeper.get_by_role("button", name="Xóa").first.click()
+    # Màu theo nhóm hàng: vị trí có hàng tô màu nhóm (TG-KG01 = Mẹ và bé -> --g6), chú giải liệt kê 9 nhóm
+    keeper.get_by_role("button", name="Nhóm hàng").click(); expect(keeper.get_by_text("Chưa phân nhóm").last).to_be_visible()
+    expect(keeper.locator(".legend ~ *, .row .m").filter(has_text="Mẹ và bé").first).to_be_visible()
+    assert keeper.locator("rect[data-lane='PL-E-01-05']").first.evaluate("e=>e.closest('svg').querySelectorAll('rect[style*=\"--g\"],rect[fill*=\"--g\"]').length") >= 1
+    keeper.screenshot(path=f"{SHOTS}/map-mau-nhom-hang.png", full_page=True); keeper.get_by_role("button", name="Trạng thái").click()
     keeper.emulate_media(color_scheme="dark"); keeper.screenshot(path=f"{SHOTS}/map-dark.png"); keeper.emulate_media(color_scheme="light")
     keeper.locator("rect[data-area='QT-HOAN']").click(); expect(keeper.locator("aside h2")).to_have_text("QT-HOAN")
     keeper.click("[aria-label='Phóng to']"); expect(keeper.locator(".zoom .m")).to_have_text("150%"); keeper.click("[aria-label='Thu nhỏ']")

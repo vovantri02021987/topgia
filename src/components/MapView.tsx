@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { WhMap, type Lane } from "@/components/WhMap";
 import { areaGroups, areaView, inArea } from "@/lib/areas";
 import type { Wh } from "@/lib/const";
-type Props = { wh: Wh; lanes: Lane[]; selected?: string; to?: string; spots?: string[]; cell?: string; hits?: Set<string>; areas?: boolean; laneFind?: boolean; onPick: (code: string, depth?: number) => void };
+type Props = { wh: Wh; lanes: Lane[]; selected?: string; to?: string; spots?: string[]; cell?: string; hits?: Set<string>; byGroup?: boolean; areas?: boolean; laneFind?: boolean; onPick: (code: string, depth?: number) => void };
 const key = (wh: Wh) => "khu-vuc:" + wh;
 /** Dãy: phóng cho mỗi hàng rộng khoảng 22 px để chạm trúng. Cả khu: tối đa 200% để còn nhìn được bao quát. */
 const fitZoom = (width: number, units: number, max: number) => Math.min(max, Math.max(1, Math.ceil((units * 22 * 2) / width) / 2));
 /** Sơ đồ có ô tìm và thu phóng. Màn hình hẹp mở sẵn 300% để chạm trúng hàng. */
-export function MapView({ wh, lanes, selected, to, spots, cell, hits, areas, laneFind = true, onPick }: Props) {
+export function MapView({ wh, lanes, selected, to, spots, cell, hits, byGroup, areas, laneFind = true, onPick }: Props) {
   const [find, setFind] = useState(""), [zoom, setZoom] = useState(1), [area, setArea] = useState(""), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (window.innerWidth < 700) setZoom(3); }, []);
   // Nhớ khu vực đã chọn theo từng kho, nhân viên làm một khu không phải chọn lại mỗi lần.
@@ -57,6 +57,6 @@ export function MapView({ wh, lanes, selected, to, spots, cell, hits, areas, lan
     <div className="row">{laneFind && <input aria-label="Tìm hàng hoặc mã sản phẩm" placeholder="Tìm hàng (vd PL-E-01) hoặc mã sản phẩm" value={find} onChange={(e) => setFind(e.target.value)} />}
       <div className="zoom" role="group" aria-label="Thu phóng sơ đồ"><button type="button" className="btn alt" aria-label="Thu nhỏ" disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)}>−</button><span className="m">{zoom * 100}%</span><button type="button" className="btn alt" aria-label="Phóng to" disabled={zoom >= 5} onClick={() => setZoom(zoom + 0.5)}>+</button></div></div>
     {outside && <p className="m">Không có trong khu đang chọn. <button type="button" className="chip" onClick={() => { setArea(""); try { localStorage.removeItem(key(wh)); } catch { /* bỏ qua */ } }}>Xem toàn kho</button></p>}
-    <div className="card sc mapbox" ref={box}><WhMap wh={wh} lanes={lanes} selected={selected} to={to} spots={spots} cell={cell} find={find} hits={hits} zoom={zoom} area={shown} onPick={onPick} /></div>
+    <div className="card sc mapbox" ref={box}><WhMap wh={wh} lanes={lanes} selected={selected} to={to} spots={spots} cell={cell} find={find} hits={hits} byGroup={byGroup} zoom={zoom} area={shown} onPick={onPick} /></div>
   </div>);
 }
