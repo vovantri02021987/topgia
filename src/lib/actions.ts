@@ -52,6 +52,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "stocktake.get": act(z.object({ id: z.number().int().positive() }), (me, i) => call("fn_stocktake_get", [me, i.id])),
   "stocktake.create": act(z.object({ wh, name: z.string().trim().min(1).max(120), racks: z.array(code).min(1).max(100) }), (me, i) => call("fn_stocktake_create", [me, i.wh, i.name, JSON.stringify(i.racks)])),
   "stocktake.assign": act(z.object({ id: z.number().int().positive(), lanes: z.array(code).min(1).max(2000), user: z.number().int().positive().nullable() }), (me, i) => call("fn_stocktake_assign", [me, i.id, JSON.stringify(i.lanes), i.user])),
+  "count.approveAll": act(z.object({ wh }), (me, i) => call("fn_count_approve_all", [me, i.wh])),
   "stocktake.approveMatched": act(z.object({ id: z.number().int().positive() }), (me, i) => call("fn_stocktake_approve_matched", [me, i.id])),
   "stocktake.close": act(z.object({ id: z.number().int().positive(), note: z.string().trim().max(500).default("") }), (me, i) => call("fn_stocktake_close", [me, i.id, i.note])),
   "stocktake.tasks": act(z.object({ wh }), (me, i) => call("fn_stocktake_tasks", [me, i.wh])),
