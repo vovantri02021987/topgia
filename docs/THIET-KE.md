@@ -194,7 +194,7 @@ Mục tiêu: lao động phổ thông làm đúng ngay lần đầu. Không đ�
 - Đếm hàng và Cất hàng mới: ô "Số lô (không bắt buộc)", bỏ trống được. Màn hình ghi "Không ghi lô"; bảng và file xuất để "—" hoặc trống.
 - Đếm mù bỏ trống số lô: máy chủ giữ số lô (kèm NSX/HSD) đang ghi của đúng mã hàng trong ô, khi chỉ có đúng 1 lô và người đếm không ghi lô nào cho mã đó trong phiếu. Không đủ chắc thì lưu là không ghi lô và phiếu hiện lệch để người duyệt xem.
 - Sửa tồn trực tiếp: giữ đúng như người sửa nhập.
-- Ô PW vẫn chỉ chứa 1 mã và 1 lô; "không ghi lô" được tính là khác với lô có số.
+- Hàng PW chứa tối đa 2 mã hàng cùng nhóm hàng (migration 023), mỗi mã 1 lô; "không ghi lô" được tính là khác với lô có số.
 
 ## Lọc khu vực khi chọn vị trí trên sơ đồ
 
