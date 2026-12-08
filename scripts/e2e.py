@@ -438,7 +438,7 @@ with sync_playwright() as pw:
     admin.screenshot(path=f"{SHOTS}/theme-office-dark.png")
     admin.emulate_media(media="print"); assert admin.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()") == "#2a2623"; admin.emulate_media(media="screen")
     admin.reload(); expect(admin.locator("svg.map")).to_be_visible(); assert admin.evaluate(bg) == DARK
-    admin.locator("header nav a", has_text="Dữ liệu").click(); admin.wait_for_url("**/office/skus"); assert admin.evaluate(bg) == DARK
+    admin.locator("header nav a", has_text="Dữ liệu").click(); admin.wait_for_url("**/office/stock"); assert admin.evaluate(bg) == DARK
     admin.locator("header").screenshot(path=f"{SHOTS}/nav-nhom-du-lieu.png"); admin.goto(BASE + "/office/stocktake"); admin.locator("header").screenshot(path=f"{SHOTS}/nav-nhom-van-hanh.png"); expect(admin.locator("header nav.sub a.on")).to_have_text("Đợt kiểm kê")
     for width in (1024, 760):
         admin.set_viewport_size({"width": width, "height": 800}); toggle_ok(admin)

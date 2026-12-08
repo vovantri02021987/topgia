@@ -56,7 +56,6 @@ export function MapWorkspace({ office }: { office?: boolean }) {
     <span className="m"><i className="dot pin" />Sát cột</span></div><MapLegend wh={wh} /></>);
   return (<HostProvider value={host}>
     <h1>Sơ đồ {cfg.name}</h1><Err e={error} />
-    {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
     {sees && <SkuLocate wh={wh} rev={data} onFound={setFound} onPick={pick} />}
     <div className="maprow"><MapView wh={wh} lanes={data ?? []} hits={hits} laneFind={!sees /* ô tìm cũ ẩn khi đã có ô tìm mã hàng; đổi thành true để hiện lại */} selected={view ? sel : marks.from} to={view ? undefined : marks.to} spots={view ? undefined : marks.spots} cell={bin} onPick={pick} />
       <aside className="card" ref={panel}>{!sel || !lane ? <p className="m">Bấm vào một vị trí trên sơ đồ để xem và cập nhật.</p> : <>
@@ -74,5 +73,6 @@ export function MapWorkspace({ office }: { office?: boolean }) {
         <Err e={bad} />
         {!view && <div className="pda inmap" key={tab.n}>{tab.op === "count" ? <Count initial={tab.start} edit={tab.edit} /> : tab.op === "move" ? <Move initial={tab.start} /> : tab.op === "receive" ? <Receive initial={tab.start} /> : <LaneInfo initial={tab.start} />}</div>}
       </>}</aside></div>
+  {office ? legend : <details className="card"><summary>Chú giải màu</summary>{legend}</details>}
   </HostProvider>);
 }
