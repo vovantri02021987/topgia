@@ -59,6 +59,10 @@ with sync_playwright() as pw:
     admin.goto(BASE + "/office/skus")
     admin.fill("[aria-label='Danh mục mã hàng']", "Mã SP (gốc)\tTên sản phẩm\tĐVT / quy cách\nTG-KG01\tKhăn giấy rút 3 lớp\tLên chuyền\tGói\t24\t60\t1095\nTG-KT01\tKhẩu trang 4D\t\tHộp\t1\t50\nMASK-02\tKhẩu trang trẻ em")
     admin.click("button:text-is('Nạp')"); expect(admin.locator("[role=status]")).to_contain_text("Đã nạp 3 mã")
+    expect(admin.get_by_role("button", name="Chưa phân nhóm 2")).to_be_visible(); expect(admin.locator("tr", has_text="TG-KG01")).to_contain_text("Giấy ăn")  # đoán theo tên
+    admin.get_by_label("Nhóm hàng của TG-KG01").select_option("Mẹ và bé"); expect(admin.locator("[role=status]")).to_contain_text("Đã đổi nhóm của TG-KG01")
+    admin.get_by_role("button", name="Mẹ và bé 1").click(); expect(admin.locator("tbody tr")).to_have_count(1); expect(admin.locator("tbody")).to_contain_text("TG-KG01")
+    admin.screenshot(path=f"{SHOTS}/nhom-hang.png", full_page=True); admin.get_by_role("button", name="Tất cả").click()
     expect(admin.locator("tr", has_text="TG-KG01")).to_contain_text("Lên chuyền")
     admin.fill("[aria-label='Danh sách gán hàng']", "PL-E-01-05\tTG-KG01\nPL-H-03-01\tTG-KG01")
     admin.click("button:text-is('Gán')"); expect(admin.locator("p[role=alert]")).to_contain_text("Không có hàng")

@@ -20,7 +20,8 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "stock.locate": act(z.object({ wh, sku: code }), (me, i) => call("fn_stock_locate", [me, i.wh, i.sku])),
   "lane.stock": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_stock", [me, i.wh, i.lane])),
   "lane.info": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_info", [me, i.wh, i.lane])),
-  "sku.list": act(z.object({ q, page }), (me, i) => call("fn_sku_list", [me, i.q, i.page])),
+  "sku.list": act(z.object({ q, page, cat: z.string().max(60).optional() }), (me, i) => call("fn_sku_list", [me, i.q, i.page, i.cat ?? null])),
+  "sku.category": act(z.object({ codes: z.array(z.string().max(40)).min(1).max(500), cat: z.string().max(60).nullable() }), (me, i) => call("fn_sku_set_category", [me, JSON.stringify(i.codes), i.cat])),
   "sku.import": act(z.object({ rows: z.array(z.object({
     code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/), name: z.string().trim().min(1).max(200), pack_spec: z.string().trim().max(100).optional(), uom: z.string().max(20).optional(),
     units_per_case: z.number().int().min(1).max(100000).optional(), cases_per_pallet: z.number().int().min(1).max(100000).nullish(), shelf_life_days: z.number().int().min(1).max(36500).nullish(),
