@@ -29,8 +29,8 @@ Webapp quản lý kho thành phẩm Topgia (Củ Chi). Giai đoạn 1: kho 8000 
 
 ## Quy tắc kho được khóa trong database
 
-- Tem QR ghi `MÃ_KHO:Ô` (ví dụ `6000:PL-A-01-01`); PDA tự chuyển sang kho in trên tem. Tồn, phiếu đếm, mã gán ô tách theo kho; danh mục mã hàng dùng chung.
-- Mã vị trí `PL-E-01-05-02` = khu · dãy · ô · vị trí sâu (01 sát lối đi). PL, PW xếp 1 tầng pallet.
+- Tem QR ghi `MÃ_KHO:Ô` (ví dụ `6000:PL-A-01-01-01`); PDA tự chuyển sang kho in trên tem. Tồn, phiếu đếm, mã gán ô tách theo kho; danh mục mã hàng dùng chung.
+- Mã vị trí `PL-E-01-01-05-02` = khu · dãy · ô · vị trí sâu (01 sát lối đi). PL, PW xếp 1 tầng pallet.
 - Ô PL chứa tối đa 1 mã hàng; ô đã gán mã chỉ nhận đúng mã đó. Hàng PW chứa tối đa 2 mã hàng cùng nhóm hàng, mỗi mã 1 lô.
 - Sổ tồn và nhật ký không sửa, không xóa được. Tồn không âm.
 

@@ -43,7 +43,7 @@ Tổng: PL 549 vị trí / 183 mặt lấy; PW 1.540 vị trí / 152 lane; toàn
 Khu khác: hàng hoàn (góc trên trái), đóng hàng - bàn giao (phía trên), băng chuyền 1, khu sản xuất (phía dưới), 1 cửa nhận hoàn, 2 cửa xuất, 3 cửa ra vào.
 
 ## 4. Quy ước mã và quy tắc vị trí
-- Mã BIN: `KHU-BLOCK-DÃY-Ô-SÂU`, ví dụ `PL-E-01-05-02`. Mã lane: `PL-E-01-05`. Nếu xếp nhiều tầng thêm `-T1`, `-T2`.
+- Mã BIN: `KHU-BLOCK-DÃY-Ô-SÂU`, ví dụ `PL-E-01-01-05-02`. Mã lane: `PL-E-01-01-05`. Nếu xếp nhiều tầng thêm `-T1`, `-T2`.
 - Ô số 01 và vị trí sâu 01 theo đúng hướng đánh số trên layout (vị trí sâu 01 là mặt giáp lối đi).
 - PL: 1 lane = 1 SKU cố định (slotting theo ABC, đổi được theo đợt sale).
 - PW: 1 lane = 1 SKU + 1 lô. Lane sâu là LIFO bên trong, FEFO áp giữa các lane. Cất từ sâu nhất ra ngoài, lấy từ ngoài vào.
