@@ -148,6 +148,12 @@ with sync_playwright() as pw:
     keeper.goto(BASE + "/office/labels"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label")).to_have_count(16)
     expect(keeper.locator(".label svg")).to_have_count(16); keeper.screenshot(path=f"{SHOTS}/labels.png")
     keeper.pdf(path=f"{SHOTS}/labels.pdf", prefer_css_page_size=True)
+    from pypdf import PdfReader
+    r5 = PdfReader(f"{SHOTS}/labels.pdf"); assert len(r5.pages) == 16 and round(float(r5.pages[0].mediabox.width)) == 595, ("A5 ngang", len(r5.pages), r5.pages[0].mediabox)
+    keeper.select_option("[aria-label='Khổ giấy']", "a4"); expect(keeper.get_by_role("button", name=re.compile(r"In 16 tem \(8 tờ\)"))).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/labels-a4.png")
+    keeper.pdf(path=f"{SHOTS}/labels-a4.pdf", prefer_css_page_size=True); r4 = PdfReader(f"{SHOTS}/labels-a4.pdf")
+    assert len(r4.pages) == 8 and round(float(r4.pages[0].mediabox.width)) == 595 and round(float(r4.pages[0].mediabox.height)) == 842, ("A4 dọc 2 tem", len(r4.pages), r4.pages[0].mediabox)
+    keeper.select_option("[aria-label='Khổ giấy']", "a5")
     # Tem theo từng vị trí pallet: mã mới có chuỗ -01 (vd PL-E-01-01-05-02)
     keeper.get_by_label("In theo từng vị trí pallet").check(); keeper.click("text=Tạo tem")
     expect(keeper.locator(".label b").first).to_have_text(re.compile(r"^P[LW]-[A-Z]-\d\d-01-\d\d-\d\d$")); keeper.screenshot(path=f"{SHOTS}/tem-vi-tri.png")
