@@ -6,7 +6,7 @@ type Row = { code: string; depth: number; sku: string | null; name: string | nul
 const STATE: Record<Row["state"], string> = { ok: "Đúng hàng", wrong: "SAI HÀNG", empty: "Trống", unassigned: "Chưa gán mã, đang có hàng", free: "Chưa gán mã", locked: "Đang khóa" };
 const last = (c: string) => c.slice(-2);
 /** Khu PL: chọn dãy → danh sách mã hàng được phép lưu ở dãy đó (theo từng hàng) và đối chiếu hàng đang đặt có đúng quy định không. */
-export function RackSkus({ wh, rack, sku, current, rev, onPick }: { wh: Wh; rack?: string; sku?: string; current?: string; rev?: unknown; onPick?: (lane: string) => void }) {
+export function RackSkus({ wh, rack, sku, current, rev, onPick, onSku }: { wh: Wh; rack?: string; sku?: string; current?: string; rev?: unknown; onPick?: (lane: string) => void; onSku?: (sku: string) => void }) {
   const [mine, setMine] = useState(rack ?? "");
   useEffect(() => { if (rack) setMine(rack); }, [rack]);
   const { data, error, reload } = useRpc<{ racks: string[]; rows: Row[] }>("rack.skus", { wh, rack: mine });
@@ -24,7 +24,7 @@ export function RackSkus({ wh, rack, sku, current, rev, onPick }: { wh: Wh; rack
     {mine && data && <>
       <p className="m">Dãy <b>{mine}</b> · {groups.size} mã hàng · {rows.length} hàng</p>
       {wrong.length > 0 ? <p className="msg bad" role="alert">Có {wrong.length} hàng đặt sai quy định: {wrong.map((r) => last(r.code)).join(", ")}</p> : rows.some((r) => r.used > 0) && <p className="msg" role="status">Hàng đang đặt đúng quy định.</p>}
-      {ordered.map(([code, g]) => <div key={code} className={"rs" + (code === sku ? " cur" : "")}><b>{code}</b> – {g.name}{code === sku ? " (mã đang cất)" : ""}
+      {ordered.map(([code, g]) => <div key={code} className={"rs" + (code === sku ? " cur" : "")}>{onSku && code !== sku ? <button type="button" className="item" onClick={() => onSku(code)}><b>{code}</b><span className="m">{g.name} · bấm để chọn mã này</span></button> : <><b>{code}</b> – {g.name}{code === sku ? " (mã đang cất)" : ""}</>}
         <div className="chips">{g.lanes.map(chip)}</div>
         {g.lanes.filter((r) => r.state === "wrong").map((r) => <p key={r.code} className="msg bad">Hàng {last(r.code)} chỉ để {code}, đang có {r.has.filter((h) => h.sku !== code).map((h) => `${h.sku} – ${h.name}`).join("; ")}</p>)}</div>)}
       {free.length > 0 && <div className="rs"><b>Chưa gán mã</b><div className="chips">{free.map(chip)}</div>
