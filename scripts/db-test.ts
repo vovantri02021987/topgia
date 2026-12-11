@@ -170,6 +170,53 @@ try {
   await q("update lanes set sku_code='T-A' where wh='8000' and code='PL-E-01-01-07'");
   assert.equal((await call("fn_rack_skus", [staff, "8000", "PL-E-01"])).rows.find((x: { code: string }) => x.code === "PL-E-01-01-07").state, "wrong"); n++;
   await q("update lanes set sku_code=null where wh='8000' and code='PL-E-01-01-07'");
+  // Vận hành khu PL: mỗi ô chọn đúng 1 mã được phép + mức lấp đầy 0/50/100, độc lập với tồn kho
+  {
+    const bd = () => call("fn_pl_board", [staff, "8000"]), bin = "PL-E-01-01-05-01";
+    const mov0 = (await q("select count(*)::int c from stock_movements"))[0].c, qty0 = (await q("select coalesce(sum(qty),0)::int s from stock"))[0].s, b0 = await bd();
+    assert.deepEqual(b0.lanes.find((l: { lane: string }) => l.lane === "PL-E-01-01-05").allowed.map((a: { sku: string; main: boolean }) => [a.sku, a.main]), [["T-A", true]]);
+    assert.deepEqual(b0.can, { set: true, allow: false }); assert.equal(b0.kpi.half, 0); n += 2;
+    await call("fn_pl_slot_set", [staff, "8000", bin, "t-a", 50]);
+    const b1 = await bd(), s1 = b1.slots.find((x: { bin: string }) => x.bin === bin);
+    assert.deepEqual([s1.sku, s1.fill, s1.by, b1.kpi.half - b0.kpi.half, b1.kpi.untouched - b0.kpi.untouched], ["T-A", 50, "T-STAFF", 1, -1]); n++;
+    assert.ok(b1.kpi.rate > b0.kpi.rate, "tỷ lệ lấp đầy tăng khi có ô 50%"); n++;
+    await fails("fn_pl_slot_set", [staff, "8000", bin, "T-A", 30], /0, 50 hoặc 100/);
+    await fails("fn_pl_slot_set", [staff, "8000", bin, null, 50], /Chọn mã hàng/);
+    await fails("fn_pl_slot_set", [staff, "8000", bin, "T-B", 100], /không nằm trong danh sách/);
+    await fails("fn_pl_slot_set", [staff, "8000", "PL-E-01-01-07-01", "T-A", 100], /chưa được chỉ định/);
+    await fails("fn_pl_slot_set", [staff, "8000", "PW-G-01-01-03-01", "T-A", 100], /khu PL/);
+    await fails("fn_pl_slot_set", [staff, "8000", "PL-X-99-01-01-01", "T-A", 100], /Không có vị trí/);
+    // mã thêm: cần quyền gán mã, hàng phải có mã chính, phải cùng nhóm hàng với mã chính
+    await fails("fn_pl_allow_set", [staff, "8000", "PL-E-01-01-05", j(["T-B"])], /không có quyền/);
+    await fails("fn_pl_allow_set", [admin, "8000", "PL-E-01-01-07", j(["T-B"])], /chưa có mã chính/);
+    await fails("fn_pl_allow_set", [admin, "8000", "PW-G-01-01-03", j(["T-B"])], /khu PL/);
+    await call("fn_sku_set_category", [admin, j(["T-N"]), "Quà tặng"]);
+    await fails("fn_pl_allow_set", [admin, "8000", "PL-E-01-01-05", j(["T-N"])], /khác nhóm/);
+    await fails("fn_pl_allow_set", [admin, "8000", "PL-E-01-01-05", j(["KHONG-CO"])], /không có trong danh mục/);
+    const al2 = await call("fn_pl_allow_set", [admin, "8000", "PL-E-01-01-05", j(["T-B", "t-b", "T-A"])]);
+    assert.deepEqual(al2.map((a: { sku: string }) => a.sku), ["T-A", "T-B"]); n++;
+    await call("fn_pl_slot_set", [staff, "8000", bin, "T-B", 100]);
+    assert.equal((await q("select count(*)::int c from pl_slot_state where bin_code=$1", [bin]))[0].c, 1, "mỗi ô chỉ giữ một mã"); n++;
+    // bỏ mã thêm: ô đang ghi mã đó bị đánh dấu sai mã quy định
+    await call("fn_pl_allow_set", [admin, "8000", "PL-E-01-01-05", "[]"]);
+    const b2 = await bd();
+    assert.deepEqual([b2.kpi.wrong, b2.slots.find((x: { bin: string }) => x.bin === bin).wrong], [1, true]); n++;
+    // 0% giữ mã = hết hàng chờ châm; 0% bỏ mã = ô trống
+    await call("fn_pl_slot_set", [staff, "8000", bin, "T-A", 0]);
+    const b3 = await bd();
+    assert.deepEqual([b3.kpi.wrong, b3.kpi.refill, b3.refill.map((r: { bin: string }) => r.bin)], [0, 1, [bin]]); n++;
+    await call("fn_pl_slot_set", [staff, "8000", bin, null, 0]);
+    assert.deepEqual([(await bd()).kpi.refill, (await bd()).kpi.empty], [0, b0.kpi.empty]); n++;
+    // hàng khóa thì không cập nhật được
+    await q("update lanes set locked_note='hỏng nền' where wh='8000' and code='PL-E-01-01-05'");
+    await fails("fn_pl_slot_set", [staff, "8000", bin, "T-A", 100], /đang khóa/);
+    await q("update lanes set locked_note=null where wh='8000' and code='PL-E-01-01-05'");
+    // không đụng tồn kho, thẻ kho; có ghi nhật ký
+    assert.deepEqual([(await q("select count(*)::int c from stock_movements"))[0].c, (await q("select coalesce(sum(qty),0)::int s from stock"))[0].s], [mov0, qty0]); n++;
+    assert.ok((await q("select count(*)::int c from audit_logs where action in ('PL_SLOT','PL_ALLOW')"))[0].c >= 6); n++;
+    // kho khác không lẫn dữ liệu
+    assert.equal((await call("fn_pl_board", [staff, "6000"])).slots.length, 0); n++;
+  }
   // khóa hàng
   await fails("fn_lane_lock", [staff, "8000", "PL-E-01-01-07", true, "x"], /không có quyền/);
   await fails("fn_lane_lock", [lead, "8000", "PL-E-01-01-07", true, " "], /lý do/);
