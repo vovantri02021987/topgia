@@ -156,6 +156,11 @@ with sync_playwright() as pw:
     keeper.pdf(path=f"{SHOTS}/labels-a4.pdf", prefer_css_page_size=True); r4 = pdf_info(f"{SHOTS}/labels-a4.pdf")
     assert r4 == (8, 595, 842), ("A4 dọc 2 tem", r4)
     keeper.select_option("[aria-label='Khổ giấy']", "a5")
+    for w in (1900, 1280, 900, 420):
+        keeper.set_viewport_size({"width": w, "height": 800}); keeper.goto(BASE + "/office/stock"); keeper.screenshot(path=f"{SHOTS}/header-{w}.png", clip={"x": 0, "y": 0, "width": w, "height": 130})
+    keeper.set_viewport_size({"width": 1900, "height": 800}); keeper.goto(BASE + "/office/stock"); logo = keeper.locator("header .brand").bounding_box(); tab = keeper.locator("header nav[aria-label='Nhóm chức năng'] a").first.bounding_box()
+    assert abs((logo["y"] + logo["height"] / 2) - (tab["y"] + tab["height"] / 2)) < 12, ("Menu không ngang hàng logo", logo, tab)
+    keeper.goto(BASE + "/office/labels")
     # Tem theo từng vị trí pallet: mã mới có chuỗ -01 (vd PL-E-01-01-05-02)
     keeper.get_by_label("In theo từng vị trí pallet").check(); keeper.click("text=Tạo tem")
     expect(keeper.locator(".label b").first).to_have_text(re.compile(r"^P[LW]-[A-Z]-\d\d-01-\d\d-\d\d$")); keeper.screenshot(path=f"{SHOTS}/tem-vi-tri.png")

@@ -64,8 +64,8 @@ header{padding-right:112px;min-height:61px}
 @media(max-width:700px){header{padding-right:64px}.theme{padding:0;width:44px}.theme b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.login{margin-top:max(4vh,64px)}}
 @media print{.theme{display:none}header{padding-right:0}}
 /* Văn phòng, màn rộng: tài khoản nằm cùng hàng với nút Sáng/Tối, menu xuống hàng dưới. */
-@media screen and (min-width:701px){header.office nav{order:3;flex-basis:100%;margin-right:-94px}header.office .who{margin-left:auto}}
-header.office nav.sub{order:4;flex-basis:100%;margin:0;padding-top:6px;border-top:1px solid var(--line,var(--soft))}header.office nav.sub a{padding:5px 10px;font-size:14px}header.office nav.sub a.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 -2px 0 var(--brand)}@media screen and (max-width:700px){header.office nav.sub{order:3}}
+@media screen and (min-width:701px){header{padding:6px 18px;padding-right:100px;min-height:56px}.theme{top:6px}header.office nav:not(.sub){order:1;flex:1 1 auto;margin:0 0 0 6px}header.office nav:not(.sub) a{padding:6px 12px}header.office .who{order:2;margin-left:auto}}
+header.office nav.sub{order:4;flex-basis:100%;margin:0;padding-top:4px;border-top:1px solid var(--line,var(--soft))}header.office nav.sub a{padding:5px 10px;font-size:14px}header.office nav.sub a.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 -2px 0 var(--brand)}@media screen and (max-width:700px){header.office nav.sub{order:3}}
 /* Đợt kiểm kê */
 .racks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .rack{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
