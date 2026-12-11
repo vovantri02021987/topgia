@@ -105,3 +105,5 @@ dl.summary{padding:4px 14px;border:2px solid var(--brand);font-size:16px}.summar
 /* Tìm mã hàng trên sơ đồ: mờ các vị trí khác, vị trí chứa mã được viền đỏ kèm vòng tròn để thấy ngay cả khi sơ đồ thu nhỏ */
 .map.finding .c:not(.hit):not(.sel){opacity:.3}.c.hit{stroke:var(--logo-red);stroke-width:.25}.hitring{fill:none;stroke:var(--logo-red);stroke-width:.22}
 .skulocate{margin-bottom:12px}.skulocate input{flex:1;min-width:0}.skulocate .pname{margin-top:10px}.chips.locs{margin-top:6px;max-height:140px;overflow:auto}.chips.locs .chip{min-height:40px;padding:0 10px;font-size:14px}
+.racksku .rs{margin:8px 0;padding-top:8px;border-top:1px solid var(--line)}.racksku .rs.cur{border-left:4px solid var(--brand);padding-left:8px}.racksku .chips{margin-top:4px}
+.chip.lane{min-width:44px;min-height:44px;font-size:14px}.chip.lane.ok{border-color:var(--full)}.chip.lane.wrong,.chip.lane.unassigned{border:2px solid var(--wait);background:var(--soft)}.chip.lane.locked{opacity:.5}

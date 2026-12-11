@@ -129,6 +129,7 @@ with sync_playwright() as pw:
     assert "TG-KG01" in open(dl.value.path(), encoding="utf-8-sig").read()
     keeper.goto(BASE + "/office/map"); expect(keeper.locator("svg.map rect[data-lane]")).to_have_count(2089)
     keeper.locator("rect[data-lane='PL-E-01-01-05']").first.click(); expect(keeper.locator("aside tbody")).to_contain_text("L261201")
+    expect(keeper.locator("aside .racksku")).to_contain_text("PL-E-01"); expect(keeper.locator("aside .racksku")).to_contain_text("TG-KG01"); expect(keeper.locator("aside .racksku")).to_contain_text("đúng quy định"); keeper.screenshot(path=f"{SHOTS}/map-ma-theo-day.png", full_page=True)
     keeper.screenshot(path=f"{SHOTS}/map.png", full_page=True)
     # Tìm mã hàng trên sơ đồ: gõ tên không dấu -> một mã khớp -> mọi vị trí chứa mã được tô sáng
     f = keeper.get_by_label("Tìm mã hàng hoặc tên hàng"); f.fill("TG-KG01")

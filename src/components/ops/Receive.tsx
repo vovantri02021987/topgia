@@ -5,6 +5,7 @@ import { useWh } from "@/components/Wh";
 import { Done, Problem, ProductCard, ProductPick, QtyGrid, Steps, Summary } from "./flow";
 import { useHost, useMapChanged, useMapMarks, useMapPick } from "./host";
 import { LaneScan } from "./LaneScan";
+import { RackSkus } from "./RackSkus";
 import { depthIn, DepthSelect, laneBlock, loadLane, lotText, QtyFields, two, qtyError, Suggest, suggestDepth, totalQty, UNIT, useInitial, useLockWh, useRequestId, useTag, Where, type LaneItems } from "./common";
 type Sku = { code: string; name: string; perPallet: number | null; uom: string; shelfLife: number | null };
 const BLANK = { lot: "", mfg: "", pallets: "", loose: "" };
@@ -138,7 +139,7 @@ export function Receive({ initial }: { initial?: string }) {
         {[...new Set(spots.map((x) => x.lane))].slice(-1).map((c) => <button type="button" key={c} className="btn alt" onClick={() => fillLane(c)}>Chọn hết vị trí trống của hàng {c}</button>)}
         {spots.length > 0 && <button type="button" className="link" onClick={() => setSpots([])}>Bỏ chọn tất cả</button>}
         <button className="btn wide big" disabled={!spots.length} onClick={() => { setReview(true); setErr(""); }}>Tiếp: kiểm tra lại ({spots.length} vị trí) →</button></div>}
-      <LaneScan key="dst" wh={wh} label={multi ? "Quét tem hàng để thêm vị trí trống" : "Quét tem đầu hàng cất hàng"} onScan={openDst} /><Suggest wh={wh} sku={sku!.code} lot={lot} pick={openDst} />
+      <LaneScan key="dst" wh={wh} label={multi ? "Quét tem hàng để thêm vị trí trống" : "Quét tem đầu hàng cất hàng"} onScan={openDst} /><Suggest wh={wh} sku={sku!.code} lot={lot} pick={openDst} /><RackSkus wh={wh} sku={sku!.code} current={dst?.code} onPick={openDst} />
       <Problem e={err} />
       <button className="btn alt wide" onClick={() => { setCounted(false); setErr(""); }}>← Sửa số lượng</button></>}
     {step === 4 && <>

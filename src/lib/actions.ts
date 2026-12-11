@@ -32,6 +32,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
     depth: z.number().int().min(1).max(100), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count,
   })).max(100), rev: z.number().int().min(0).optional(), kind: z.enum(["COUNT", "EDIT"]).default("COUNT") }),
     (me, i) => call("fn_count_submit", [me, i.wh, i.lane, JSON.stringify(i.lines), i.requestId, i.rev ?? null, i.kind])),
+  "rack.skus": act(z.object({ wh, rack: z.string().trim().max(40).default("") }), (me, i) => call("fn_rack_skus", [me, i.wh, i.rack])),
   "lane.items": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_items", [me, i.wh, i.lane])),
   "lane.lock": act(z.object({ wh, lane: code, locked: z.boolean(), note: z.string().trim().max(200).default("") }), (me, i) => call("fn_lane_lock", [me, i.wh, i.lane, i.locked, i.note])),
   "lane.depth": act(z.object({ wh, lane: code, depth: z.number().int().min(1).max(30) }), (me, i) => call("fn_lane_depth", [me, i.wh, i.lane, i.depth])),
