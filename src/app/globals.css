@@ -12,6 +12,7 @@
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .logo,.brand{display:inline-flex;align-items:center;gap:9px;text-decoration:none}.brand small{font-weight:700;font-size:11px;letter-spacing:.14em;color:var(--mute);align-self:flex-end;margin-bottom:3px}
 h1{font-size:19px;margin:0 0 12px}h2{font-size:15px;margin:0 0 10px}a{color:inherit}
+html{scroll-padding-top:110px}
 header{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}
 header::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,var(--logo-orange) 0 70%,var(--logo-red) 70% 90%,var(--logo-teal) 90%)}
 nav{display:flex;gap:4px;flex-wrap:wrap}nav a{padding:7px 11px;border-radius:8px;text-decoration:none;color:var(--mute)}nav a:hover{color:var(--ink);background:var(--soft)}nav a.on{background:var(--brand);color:var(--brandInk);font-weight:600}
