@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // Mỗi thẻ thuộc một trong 4 nhóm chính; thứ tự trong nhóm là thứ tự hiện ra.
 const GROUPS: { name: string; items: [string, string, string][] }[] = [
   { name: "Tổng quan", items: [["/office", "Tổng quan", "map.view"], ["/office/map", "Sơ đồ kho", "map.view"]] },
-  { name: "Vận hành", items: [["/office/ops", "Cập nhật vị trí", "map.view"], ["/office/stocktake", "Đợt kiểm kê", "count.view"], ["/office/count", "Duyệt kiểm đếm", "count.view"], ["/mobile/count", "Màn hình PDA", "count.submit"]] },
+  { name: "Vận hành", items: [["/office/ops", "Cập nhật vị trí", "map.view"], ["/office/pl", "Vận hành khu PL", "map.view"], ["/office/stocktake", "Đợt kiểm kê", "count.view"], ["/office/count", "Duyệt kiểm đếm", "count.view"], ["/mobile/count", "Màn hình PDA", "count.submit"]] },
   { name: "Dữ liệu", items: [["/office/stock", "Tồn kho", "stock.view"], ["/office/moves", "Thẻ kho", "stock.view"], ["/office/labels", "Tem đầu hàng", "label.print"], ["/office/skus", "Mã hàng", "sku.view"]] },
   { name: "Cài đặt", items: [["/office/users", "Tài khoản", "user.manage"], ["/office/audit", "Nhật ký", "audit.view"]] },
 ];

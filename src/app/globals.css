@@ -107,3 +107,13 @@ dl.summary{padding:4px 14px;border:2px solid var(--brand);font-size:16px}.summar
 .skulocate{margin-bottom:12px}.skulocate input{flex:1;min-width:0}.skulocate .pname{margin-top:10px}.chips.locs{margin-top:6px;max-height:140px;overflow:auto}.chips.locs .chip{min-height:40px;padding:0 10px;font-size:14px}
 .racksku .rs{margin:8px 0;padding-top:8px;border-top:1px solid var(--line)}.racksku .rs.cur{border-left:4px solid var(--brand);padding-left:8px}.racksku .chips{margin-top:4px}
 .chip.lane{min-width:44px;min-height:44px;font-size:14px}.chip.lane.ok{border-color:var(--full)}.chip.lane.wrong,.chip.lane.unassigned{border:2px solid var(--wait);background:var(--soft)}.chip.lane.locked{opacity:.5}
+/* Vận hành khu PL: màu mức lấp đầy ô pallet (đầy / nửa / trống / chưa cập nhật / chưa chỉ định mã). Ô nửa còn có hình nửa tô để không chỉ phân biệt bằng màu. */
+:root{--f100:#08a888;--f50:#8fd9c8;--fhalf:#e4f4ef;--f0:#e57373;--fnew:#f8d0a6;--fnone:#d9d4cc}
+@media screen{:root[data-theme=dark]{--f100:#14b593;--f50:#6cc9b3;--fhalf:#3b4f4a;--f0:#c0504d;--fnew:#7a4f2b;--fnone:#4a443f}}
+.plkpi{margin-bottom:8px}.plsub{margin:4px 0 10px}.plsub .bad{color:var(--bad)}.plegend{gap:12px;margin:6px 0}
+.plpanel h3{margin:12px 0 6px;font-size:15px}
+.plsku .item.on{background:var(--soft);border-color:var(--teal);border-left-color:var(--teal);box-shadow:inset 0 0 0 2px var(--teal)}
+.plfill{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.plfill .btn{min-height:56px;font-size:20px;font-weight:700}.plfill .btn[aria-pressed=true]{box-shadow:0 0 0 3px var(--teal)}
+.plallow{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.plist{list-style:none;padding:0;margin:6px 0}.plist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.plracks{display:grid;gap:8px 16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.rackbar{display:grid;grid-template-columns:84px 1fr;gap:2px 8px;align-items:center}.rackbar .bar{margin:0}.rackbar span{grid-column:2}
+.pda .plkpi{grid-template-columns:1fr 1fr;gap:8px}.pda .plkpi .card{padding:10px}.pda .plkpi .card:first-child{grid-column:1/-1}.pda .plkpi .n{font-size:22px}.pda .plkpi .m{font-size:13px}

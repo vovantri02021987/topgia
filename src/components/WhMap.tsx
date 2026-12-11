@@ -39,9 +39,11 @@ function Shape({ m: [k, t, x, y, w, h], bottom }: { m: Mark; bottom: number }) {
   }
   return (<g><rect className={"k-" + k} x={x} y={y} width={w} height={h} rx={0.25} /><Label t={t} x={x} y={y} w={w} h={h} /></g>);
 }
-type Props = { wh: Wh; lanes: Lane[]; selected?: string; to?: string; spots?: string[]; cell?: string; find?: string; hits?: Set<string>; byGroup?: boolean; mini?: boolean; zoom?: number; area?: string; onPick?: (code: string, depth?: number) => void };
+/** Tô màu và chú thích riêng cho từng vị trí pallet (module vận hành khu PL); trả { fill, tip } thay cho màu mặc định. */
+export type Paint = (l: Lane, b: Bin) => { fill: string; tip?: string };
+type Props = { wh: Wh; lanes: Lane[]; selected?: string; to?: string; spots?: string[]; cell?: string; find?: string; hits?: Set<string>; byGroup?: boolean; paint?: Paint; mini?: boolean; zoom?: number; area?: string; onPick?: (code: string, depth?: number) => void };
 /** Mặt bằng kho: tường, cửa, lối đi, khu chức năng và các vị trí chứa pallet. */
-export function WhMap({ wh, lanes: all, selected, to, spots, cell, find = "", hits, byGroup, mini, zoom = 1, area = "", onPick }: Props) {
+export function WhMap({ wh, lanes: all, selected, to, spots, cell, find = "", hits, byGroup, paint, mini, zoom = 1, area = "", onPick }: Props) {
   const cfg = WAREHOUSES[wh], vb = cfg.viewBox.split(" ").map(Number), bottom = vb[1] + vb[3];
   const lanes = area ? all.filter((l) => inArea(l, area)) : all, view = area ? areaView(wh, lanes) : null;
   const racks = new Map<string, Bin[]>();
@@ -53,12 +55,15 @@ export function WhMap({ wh, lanes: all, selected, to, spots, cell, find = "", hi
   const ret = cfg.returnLane && lanes.some((l) => l.code === cfg.returnLane) ? cfg.marks.find((m) => m[0] === "return") : undefined;
   return (
     <svg className={(mini ? "map mini" : view ? "map focus" : "map" + (vb[2] > 90 ? " lg" : "")) + (hits?.size ? " finding" : "")} style={mini ? undefined : zoom === 1 ? { maxHeight: view ? "calc(100vh - 330px)" : "max(720px, calc(100vh - 230px))" } : { width: `${zoom * 100}%` }} viewBox={view ? `${view.x} ${view.y} ${view.w} ${view.h}` : cfg.viewBox} role="img" aria-label={(mini ? "Vị trí pallet " + selected + " trên sơ đồ " : "Sơ đồ vị trí ") + cfg.name}>
-      <defs><pattern id="belt" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 .5H1" className="k-belt" /></pattern></defs>
+      <defs><pattern id="belt" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 .5H1" className="k-belt" /></pattern>
+        {/* Ô đầy một nửa: nửa dưới tô màu đầy, nửa trên để màu chưa có hàng (nhìn được không chỉ bằng màu). */}
+        <linearGradient id="fill-half" x1="0" y1="1" x2="0" y2="0"><stop offset="50%" style={{ stopColor: "var(--f100)" }} /><stop offset="50%" style={{ stopColor: "var(--fhalf)" }} /></linearGradient></defs>
       <g pointerEvents="none">{ORDER.flatMap((k) => cfg.marks.filter((m) => m[0] === k).map((m) => <Shape key={m.join("|")} m={m} bottom={bottom} />))}
         {cfg.arrows.map(([x, y, d]) => <path key={x + "-" + y} className="k-arrow" d="M-.8 -.55 .8 0 -.8 .55Z" transform={`translate(${x} ${y}) rotate(${d})`} />)}
         {!mini && cfg.widths.map(([t, x, y]) => <text key={x + "-" + y} className="mt halo" x={x} y={y} fontSize={0.7} textAnchor="middle">{t}</text>)}</g>
       {ret && onPick && <rect className={"k-hit" + (selected === cfg.returnLane ? " sel" : "")} data-area={cfg.returnLane} x={ret[2]} y={ret[3]} width={ret[4]} height={ret[5]} onClick={() => onPick(cfg.returnLane)}><title>{cfg.returnLane}</title></rect>}
-      {lanes.flatMap((l) => l.bins.filter((b) => b.x !== null).map((b) => <rect key={l.code + b.n} data-lane={l.code} className={"c" + (l.count === "SUBMITTED" ? " wait" : "") + (hits?.has(`${l.code}-${String(b.n).padStart(2, "0")}`) ? " hit" : "") + (l.code === to || chosen?.has(`${l.code}-${String(b.n).padStart(2, "0")}`) ? " sel to" : on(l) ? " sel" : "")} x={b.x!} y={b.y!} width={0.94} height={0.94} fill={mini ? (l.code === selected ? "var(--brand)" : l.zone === "PL" ? "var(--pl)" : "var(--pw)") : statusFill(l, b, byGroup)} onClick={onPick && (() => onPick(l.code, b.n))}><title>{`${l.code}-${String(b.n).padStart(2, "0")}${l.sku ? " · " + l.sku : ""}${b.p ? " · sát cột" : ""}${l.locked ? " · đang khóa: " + l.locked : ""}`}</title></rect>))}
+      {lanes.flatMap((l) => l.bins.filter((b) => b.x !== null).map((b) => { const p = !mini && paint ? paint(l, b) : null;
+        return <rect key={l.code + b.n} data-lane={l.code} data-bin={`${l.code}-${String(b.n).padStart(2, "0")}`} className={"c" + (l.count === "SUBMITTED" && !paint ? " wait" : "") + (hits?.has(`${l.code}-${String(b.n).padStart(2, "0")}`) ? " hit" : "") + (l.code === to || chosen?.has(`${l.code}-${String(b.n).padStart(2, "0")}`) ? " sel to" : on(l) ? " sel" : "")} x={b.x!} y={b.y!} width={0.94} height={0.94} fill={p ? p.fill : mini ? (l.code === selected ? "var(--brand)" : l.zone === "PL" ? "var(--pl)" : "var(--pw)") : statusFill(l, b, byGroup)} onClick={onPick && (() => onPick(l.code, b.n))}><title>{p?.tip ?? `${l.code}-${String(b.n).padStart(2, "0")}${l.sku ? " · " + l.sku : ""}${b.p ? " · sát cột" : ""}${l.locked ? " · đang khóa: " + l.locked : ""}`}</title></rect>; }))}
       {!mini && hits?.size ? <g pointerEvents="none">{lanes.flatMap((l) => l.bins.filter((b) => b.x !== null && hits.has(`${l.code}-${String(b.n).padStart(2, "0")}`)).map((b) => <circle key={"h" + l.code + b.n} className="hitring" cx={b.x! + 0.47} cy={b.y! + 0.47} r={0.95} />))}</g> : null}
       {!mini && lanes.flatMap((l) => l.bins.filter((b) => b.p && b.x !== null).map((b) => <circle key={"p" + l.code + b.n} className="pillar" cx={b.x! + 0.47} cy={b.y! + 0.47} r={0.17} pointerEvents="none" />))}
       {lanes.flatMap((l) => (l.code === selected || l.code === to ? l.bins.filter((b) => b.x !== null && `${l.code}-${String(b.n).padStart(2, "0")}` === cell) : []).map((b) => <circle key="cell" className="cell" cx={b.x! + 0.47} cy={b.y! + 0.47} r={0.38} pointerEvents="none" />))}
