@@ -162,6 +162,14 @@ try {
   // PL: không trộn mã
   await call("fn_putaway", recv(staff, "PL-E-01-01-07", 1, { sku: "T-B", lot: "B1" }));
   await fails("fn_move", mv(staff, "PL-E-01-01-07-01", "PL-E-01-01-05", 1, { sku: "T-B", lot: "B1" }), /chỉ được chứa/);
+  // danh sách mã được phép theo dãy PL + đối chiếu hàng đang đặt
+  const rk = await call("fn_rack_skus", [staff, "8000", "PL-E-01"]);
+  const rkRow = (c: string) => rk.rows.find((x: { code: string }) => x.code === c);
+  assert.ok(rk.racks.includes("PL-E-01")); assert.deepEqual([rkRow("PL-E-01-01-05").sku, rkRow("PL-E-01-01-05").state, rkRow("PL-E-01-01-07").state === "unassigned" || rkRow("PL-E-01-01-07").state === "ok"], ["T-A", "ok", true]); n++;
+  assert.deepEqual((await call("fn_rack_skus", [staff, "8000", ""])).rows, []); n++;
+  await q("update lanes set sku_code='T-A' where wh='8000' and code='PL-E-01-01-07'");
+  assert.equal((await call("fn_rack_skus", [staff, "8000", "PL-E-01"])).rows.find((x: { code: string }) => x.code === "PL-E-01-01-07").state, "wrong"); n++;
+  await q("update lanes set sku_code=null where wh='8000' and code='PL-E-01-01-07'");
   // khóa hàng
   await fails("fn_lane_lock", [staff, "8000", "PL-E-01-01-07", true, "x"], /không có quyền/);
   await fails("fn_lane_lock", [lead, "8000", "PL-E-01-01-07", true, " "], /lý do/);

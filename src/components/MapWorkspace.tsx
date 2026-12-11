@@ -8,6 +8,7 @@ import { Count } from "@/components/ops/Count";
 import { HostProvider, type Host } from "@/components/ops/host";
 import { LaneInfo } from "@/components/ops/LaneInfo";
 import { Move } from "@/components/ops/Move";
+import { RackSkus } from "@/components/ops/RackSkus";
 import { Receive } from "@/components/ops/Receive";
 import { Err } from "@/components/ui";
 import { SkuLocate, type Locate } from "@/components/SkuLocate";
@@ -70,6 +71,7 @@ export function MapWorkspace({ office }: { office?: boolean }) {
             try { await rpc("slot.assign", { wh, rows: [{ lane: lane.code, sku: sku.trim() || null }] }); setMsg("Đã lưu mã gán cho hàng"); changed.current(); } catch (x) { setBad((x as Error).message); } }}>
             <label className="lb">Mã hàng cố định</label><div className="row nw"><input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Để trống = bỏ gán" /><button className="btn">Lưu</button></div></form>}
           {msg && <p className="msg">{msg}</p>}
+          {lane.zone === "PL" && <RackSkus wh={wh} rack={lane.rack} current={sel} rev={data} onPick={(c) => pick(c)} />}
           {here && (here.items.length ? <table><thead><tr><th>Vị trí</th><th>Mã / lô</th>{here.can.qty && <th className="num">SL</th>}</tr></thead><tbody>{here.items.map((s) => <tr key={s.bin + s.sku + s.lot}><td>{s.bin.slice(-2)}</td><td><b>{s.sku}</b><br /><span className="m">{s.name}<br />{s.lot ? `Lô ${s.lot}` : "Không ghi lô"}</span></td>{here.can.qty && <td className="num">{fmt(s.qty!)} thùng/kiện</td>}</tr>)}</tbody></table> : <p className="m">Chưa có tồn.</p>)}
         </>}
         <Err e={bad} />
