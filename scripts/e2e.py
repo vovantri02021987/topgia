@@ -137,6 +137,11 @@ with sync_playwright() as pw:
     keeper.screenshot(path=f"{SHOTS}/map-tim-ma-hang.png", full_page=True)
     keeper.locator(".skulocate .chip").first.click(); expect(keeper.locator("aside h2")).to_contain_text("PL-E-01-01-05")
     keeper.get_by_role("button", name="Xóa").first.click(); expect(keeper.locator("svg.map .c.hit")).to_have_count(0)
+    # Cất hàng từ sơ đồ: chọn hàng PL rồi mở tab Cất hàng -> thấy mã được phép của dãy, bấm để chọn nhanh
+    keeper.locator("rect[data-lane='PL-E-01-01-05']").first.click(); keeper.locator("aside").get_by_role("button", name="Cất hàng", exact=True).click()
+    expect(keeper.locator("aside .racksku")).to_contain_text("TG-KG01"); keeper.screenshot(path=f"{SHOTS}/cat-hang-ma-theo-day.png", full_page=True)
+    keeper.locator("aside .racksku .item", has_text="TG-KG01").click(); expect(keeper.locator("aside")).to_contain_text("Số pallet nguyên")
+    keeper.locator("aside").get_by_role("button", name="Xem", exact=True).click()
     f.fill("zzzz-khong-co"); expect(keeper.get_by_text("Không thấy mã hàng nào khớp.")).to_be_visible(); keeper.get_by_role("button", name="Xóa").first.click()
     # Màu theo nhóm hàng: vị trí có hàng tô màu nhóm (TG-KG01 = Mẹ và bé -> --g6), chú giải liệt kê 9 nhóm
     keeper.get_by_role("button", name="Nhóm hàng").click(); expect(keeper.get_by_text("Chưa phân nhóm").last).to_be_visible()

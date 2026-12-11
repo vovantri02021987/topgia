@@ -111,6 +111,7 @@ export function Receive({ initial }: { initial?: string }) {
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
+  const dstRack = dst?.zone === "PL" ? dst.code.split("-").slice(0, 3).join("-") : undefined;
   const step = !sku ? 1 : !counted ? 2 : (multi ? !review : !dst) ? 3 : 4;
   const blocked = !multi && dst && sku ? laneBlock(dst, sku.code) : "";
   const mfg = <><label className="lb" htmlFor="rmfg">Ngày sản xuất</label><input id="rmfg" type="date" value={f.mfg} onChange={(e) => set({ mfg: e.target.value })} /></>;
@@ -119,7 +120,7 @@ export function Receive({ initial }: { initial?: string }) {
     <Steps names={STEPS} at={step} />
     {!multi && dst && step < 4 && <p className="msg">Sẽ cất vào hàng: <b>{dst.code}</b></p>}
     {sku && step < 4 && <label className="chk"><input type="checkbox" checked={multi} onChange={(e) => setMode(e.target.checked)} /> Cất nhiều vị trí pallet cùng lúc <span className="m">(số lượng nhập là mặc định cho mỗi vị trí, sửa riêng từng vị trí ở bước kiểm tra)</span></label>}
-    {step === 1 && <><div className="card"><ProductPick auto={!host} onPick={(s) => openSku(s.code)} onError={setErr} /></div><Problem e={err} /></>}
+    {step === 1 && <><div className="card"><ProductPick auto={!host} onPick={(s) => openSku(s.code)} onError={setErr} /></div><RackSkus wh={wh} rack={dstRack} current={dst?.code} onPick={openDst} onSku={openSku} /><Problem e={err} /></>}
     {step === 2 && <>
       <ProductCard code={sku!.code} name={sku!.name} note={sku!.perPallet ? `1 pallet = ${fmt(sku!.perPallet)} ${UNIT}` : "chưa có quy cách pallet"} change={other} />
       <div className="card">
@@ -130,6 +131,7 @@ export function Receive({ initial }: { initial?: string }) {
         <QtyFields id="r" pallets={f.pallets} loose={f.loose} per={sku!.perPallet} onPallets={(v) => set({ pallets: v })} onLoose={(v) => set({ loose: v })} />
         <details className="more" open={!!ref || (!sku!.shelfLife && !!f.mfg)}><summary>Thêm số phiếu giao{sku!.shelfLife ? "" : ", ngày sản xuất"} (không bắt buộc)</summary>
           <label className="lb" htmlFor="ref">Số phiếu giao / container</label><input id="ref" value={ref} onChange={(e) => setRef(e.target.value)} />{!sku!.shelfLife && mfg}</details></div>
+      {dstRack && <RackSkus wh={wh} rack={dstRack} sku={sku!.code} current={dst?.code} />}
       <Problem e={err} />
       <button className="btn wide big" onClick={next}>{multi ? (spots.length ? "Tiếp: kiểm tra lại →" : "Tiếp: chọn vị trí cất →") : dst ? "Tiếp: kiểm tra lại →" : "Tiếp: chọn hàng cất →"}</button></>}
     {step === 3 && <>
@@ -151,6 +153,7 @@ export function Receive({ initial }: { initial?: string }) {
         <QtyGrid rows={sorted().map((x) => ({ id: key(x), label: key(x), ...qOf(x) }))} per={sku!.perPallet} onChange={patchSpot} error={(r) => spotErr(spots.find((x) => key(x) === r.id)!)} />
         <button type="button" className="link" onClick={() => setSpots(spots.map(({ lane, depth }) => ({ lane, depth })))}>Đặt lại tất cả về số lượng mặc định</button></div>}
       {!multi && <><div className="card"><DepthSelect lane={dst!} value={depth} set={setDepth} /></div><Where wh={dst!.wh} lane={dst!.code} open={false} /></>}
+      {!multi && dstRack && <RackSkus wh={wh} rack={dstRack} sku={sku!.code} current={dst!.code} />}
       {blocked && <p className="msg bad">{blocked}</p>}
       <Problem e={err} />
       <button className="btn wide big" disabled={busy || !!blocked} onClick={send}>{busy ? "Đang cất…" : "Đúng rồi, xác nhận cất"}</button>
