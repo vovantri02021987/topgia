@@ -386,6 +386,39 @@ try {
     assert.equal((await call("fn_stocktake_list", [keeper, "6000"])).rows.length, 0); n++;
     assert.deepEqual(Object.values(await call("fn_check_invariants", [])), [0, 0, 0, 0, 0]); n++;
   }
+  { // Chốt ca TMĐT (db/029)
+    const lead = await user("T-LEAD3", "LEAD"), data = await user("T-DATA", "DATA");
+    const today = (await q("select (now() at time zone 'Asia/Ho_Chi_Minh')::date::text d"))[0].d as string;
+    const hourVN = (await q("select extract(hour from now() at time zone 'Asia/Ho_Chi_Minh')::int h"))[0].h as number;
+    const day = hourVN >= 7 ? today : (await q("select ((now() at time zone 'Asia/Ho_Chi_Minh')::date - 1)::text d"))[0].d as string;
+    const S = (o: object = {}) => ({ day, no: 1, sale: false, handed: 900, not_scanned: 80, not_shipped: 20, kdpp_waiting: 5, kdpp_overdue: 2, kdpp_soon: 1,
+      kdpp_overdue_ids: ["SO-1", "SO-2"], by_carrier: { "J&T": 60, "GHN": 40 }, note: " giao chậm do mưa ", file_name: "x.xlsx", file_rows: 1500, file_orders: 1000, data_until: day + " 15:30:00", ...o });
+    await fails("fn_shift_close", [staff, "8000", j(S()), randomUUID()], /không có quyền/);
+    await fails("fn_shift_close", [data, "8000", j(S()), randomUUID()], /không có quyền/);
+    await fails("fn_shift_close", [lead, "9999", j(S()), randomUUID()], /Không có kho/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ no: 3 })), randomUUID()], /ca 1 hoặc ca 2/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ day: "2020-01-01" })), randomUUID()], /7 ngày/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ handed: -1 })), randomUUID()], /không hợp lệ/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ handed: null })), randomUUID()], /Thiếu số liệu/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ kdpp_overdue: 9 })), randomUUID()], /không hợp lệ/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ kdpp_overdue_ids: Array.from({ length: 301 }, (_, i) => "SO" + i) })), randomUUID()], /tối đa 300/);
+    await fails("fn_shift_close", [lead, "8000", j(S({ by_carrier: { x: "a" } })), randomUUID()], /ĐVVC/);
+    const rq = randomUUID(), sc = await call("fn_shift_close", [lead, "8000", j(S()), rq]);
+    assert.equal(sc.repeat, false);
+    assert.deepEqual([(await call("fn_shift_close", [lead, "8000", j(S()), rq])).id, (await call("fn_shift_close", [lead, "8000", j(S()), rq])).repeat], [sc.id, true], "bấm lại không tạo bản ghi trùng"); n++;
+    await call("fn_shift_close", [lead, "8000", j(S({ handed: 950, not_scanned: 30, sale: true })), randomUUID()]);
+    const ls = await call("fn_shift_list", [data, "8000", 1, null]);
+    assert.deepEqual([ls.total, ls.can.close, ls.rows[0].handed, ls.rows[0].total, Number(ls.rows[0].rate), ls.rows[1].note, ls.rows[1].by], [2, false, 950, 1000, 0.95, "giao chậm do mưa", "T-LEAD3"]); n++;
+    assert.deepEqual([ls.rows[1].starts_at.slice(11, 16), ls.rows[1].ends_at.slice(11, 16), ls.rows[0].ends_at.slice(11, 16)], ["07:00", "16:00", "19:00"], "khung ca thường 07–16h, ngày sale 07–19h"); n++;
+    assert.deepEqual((await q("select ends_at::text e from fn_shift_window('2026-12-12', 2, true)"))[0].e, "2026-12-13 07:00:00", "ca 2 ngày sale kết thúc 7h sáng hôm sau"); n++;
+    assert.equal((await call("fn_shift_list", [lead, "6000", 1, null])).total, 0); n++;
+    await fails("fn_shift_list", [staff, "8000", 1, null], /không có quyền/);
+    await c.query("savepoint s"); await assert.rejects(q("update shift_closes set handed = 1"), /không được sửa/); await c.query("rollback to savepoint s"); n++;
+    const au = await call("fn_audit_list", [admin, 1, lead, "SHIFT_CLOSE", day, day]);
+    assert.deepEqual([au.total, au.rows[0].action, au.by_user[0].name, au.by_user[0].n], [2, "SHIFT_CLOSE", "T-LEAD3", 2], "lọc nhật ký theo người và thao tác"); n++;
+    assert.equal((await call("fn_audit_list", [admin, 1, lead, null, "2020-01-01", "2020-01-02"])).total, 0); n++;
+    await fails("fn_audit_list", [lead, 1], /không có quyền/);
+  }
   for (let i = 0; i < 5; i++) await call("fn_login_result", [staff, false]);
   assert.equal((await call("fn_login_lookup", ["t-staff"])).locked, true); n++;
   console.log(`ĐẠT ${n} kiểm tra`);

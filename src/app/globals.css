@@ -117,3 +117,16 @@ dl.summary{padding:4px 14px;border:2px solid var(--brand);font-size:16px}.summar
 .plallow{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.plist{list-style:none;padding:0;margin:6px 0}.plist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .plracks{display:grid;gap:8px 16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.rackbar{display:grid;grid-template-columns:84px 1fr;gap:2px 8px;align-items:center}.rackbar .bar{margin:0}.rackbar span{grid-column:2}
 .pda .plkpi{grid-template-columns:1fr 1fr;gap:8px}.pda .plkpi .card{padding:10px}.pda .plkpi .card:first-child{grid-column:1/-1}.pda .plkpi .n{font-size:22px}.pda .plkpi .m{font-size:13px}
+/* Chốt ca TMĐT */
+.cc{--cc-ok:var(--teal);--cc-warn:var(--brand);--cc-bad:var(--bad)}
+.cc-pick{gap:10px;align-items:center}.cc-pick label{display:inline-flex;gap:6px;align-items:center}
+.cc-drop{position:relative;display:flex;flex-direction:column;gap:4px;border:2px dashed var(--line);border-radius:12px;padding:16px;margin-top:10px;cursor:pointer;text-align:center}.cc-drop:hover,.cc-drop:focus-within{border-color:var(--brand);background:var(--soft)}
+.cc-drop input{position:absolute;opacity:0;width:1px;height:1px}.cc-drop b{font-size:16px}
+.cc-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:10px}.cc-bar span{display:block;height:100%;background:var(--brand);transition:width .2s}
+.cc-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.cc-big{font-size:40px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.cc-ok{color:var(--tealInk)}.cc-warn{color:#b45f12}.cc-bad{color:var(--bad)}:root[data-theme=dark] .cc-warn{color:#f5a85a}:root[data-theme=dark] .cc-bad{color:#ef6d6d}
+.cc-stack{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--line);margin:12px 0 8px}.cc-stack span{display:block;height:100%}
+.cc-pill{display:inline-block;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap;background:var(--soft)}
+.cc textarea{font-family:inherit;margin-bottom:8px}.cc-go{width:100%;padding:14px;font-size:16px}
+.pda .cc-big{font-size:44px}.pda .cc-pick .btn{min-width:72px;padding:12px}
