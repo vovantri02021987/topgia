@@ -13,7 +13,8 @@
     "db:test": "tsx scripts/db-test.ts",
     "db:verify": "tsx scripts/db-verify.ts",
     "cf:build": "opennextjs-cloudflare build",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "test:chot-ca": "tsx scripts/chot-ca-test.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

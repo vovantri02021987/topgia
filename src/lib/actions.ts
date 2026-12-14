@@ -64,7 +64,16 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "stocktake.tasks": act(z.object({ wh }), (me, i) => call("fn_stocktake_tasks", [me, i.wh])),
   "stock.list": act(z.object({ wh, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_stock_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
   labels: act(z.object({ wh, rack: code }), (me, i) => call("fn_labels", [me, i.wh, i.rack])),
-  "audit.list": act(z.object({ page }), (me, i) => call("fn_audit_list", [me, i.page])),
+  "audit.list": act(z.object({ page, user: z.number().int().positive().nullable().default(null), action: z.string().max(40).nullable().default(null), from: day.nullable().default(null), to: day.nullable().default(null) }),
+    (me, i) => call("fn_audit_list", [me, i.page, i.user, i.action, i.from, i.to])),
+  "shift.list": act(z.object({ wh, page, day: day.nullable().default(null) }), (me, i) => call("fn_shift_list", [me, i.wh, i.page, i.day])),
+  "shift.close": act(z.object({ wh, requestId: z.uuid(), data: z.object({
+    day, no: z.union([z.literal(1), z.literal(2)]), sale: z.boolean(),
+    handed: count, not_scanned: count, not_shipped: count, kdpp_waiting: count, kdpp_overdue: count, kdpp_soon: count,
+    kdpp_overdue_ids: z.array(z.string().max(40)).max(300), by_carrier: z.record(z.string().max(80), count),
+    note: z.string().max(1000).default(""), file_name: z.string().max(200).default(""), file_rows: count, file_orders: count,
+    data_until: z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/),
+  }) }), (me, i) => call("fn_shift_close", [me, i.wh, JSON.stringify(i.data), i.requestId])),
   "user.list": act(z.object({}), (me) => call("fn_user_list", [me])),
   "user.save": act(z.object({ emp: z.string().trim().regex(/^[A-Za-z0-9._-]{2,40}$/), name: z.string().trim().min(1).max(100), role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]), active: z.boolean(), reset: z.boolean() }),
     async (me, i) => {
