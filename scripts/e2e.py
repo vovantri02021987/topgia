@@ -195,7 +195,7 @@ with sync_playwright() as pw:
     expect(keeper.locator(".label b").first).to_have_text(re.compile(r"^P[LW]-[A-Z]-\d\d-01-\d\d-\d\d$")); keeper.screenshot(path=f"{SHOTS}/tem-vi-tri.png")
     keeper.get_by_label("In theo từng vị trí pallet").uncheck()
     keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/183", exact=True)).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/overview.png")
-    admin.goto(BASE + "/office/audit"); expect(admin.locator("tbody")).to_contain_text("COUNT_APPROVE")
+    admin.goto(BASE + "/office/audit"); expect(admin.locator("#nhat-ky tbody")).to_contain_text("COUNT_APPROVE")
     # kho 6000 (SG2): đổi kho trên máy tính
     keeper.goto(BASE + "/office/ops?do=move"); keeper.click("text=Chọn trên sơ đồ")
     kd = keeper.get_by_role("dialog"); kd.get_by_label("Khu vực cập nhật").select_option("PL-E"); keeper.wait_for_timeout(400); keeper.screenshot(path=f"{SHOTS}/khu-office-pl-e.png")
