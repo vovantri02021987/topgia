@@ -4,7 +4,7 @@
 export type PlanCell = { line: number; qty: number; red: boolean };
 export type PlanItem = { sku: string; name: string; qc: number | null; total: number | null; cells: PlanCell[] };
 export type PlanLine = { no: number; label: string | null; flagged: boolean };
-export type WarnCode = "MISSING_QC" | "FRACTIONAL_PALLET" | "DUPLICATE_CELL" | "SKU_NUMERIC" | "BAD_CELL" | "UNKNOWN_SKU" | "ALREADY_PUBLISHED" | "LATE_UPLOAD";
+export type WarnCode = "MISSING_QC" | "FRACTIONAL_PALLET" | "DUPLICATE_CELL" | "SKU_NUMERIC" | "BAD_CELL" | "BAD_ROW" | "UNKNOWN_SKU" | "ALREADY_PUBLISHED" | "LATE_UPLOAD";
 export type Warning = { key: string; code: WarnCode; message: string };
 export type ParsedPlan = { day: string; no: 1 | 2; lines: PlanLine[]; items: PlanItem[]; warnings: Warning[] };
 export type PlanErrorCode = "BAD_FILE" | "NO_LINE_HEADER" | "NO_DATE" | "NO_SHIFT" | "BAD_SHIFT" | "NO_ITEMS" | "NEGATIVE_QTY" | "BAD_QTY";
@@ -14,7 +14,7 @@ export class PlanError extends Error {
 
 // ---------- Đọc xlsx tối thiểu: ô, chữ đỏ, nền vàng của trang tính đầu tiên ----------
 type Cell = { v: string | number | null; s: number };
-export type Sheet = { rows: Map<number, Map<number, Cell>>; red: boolean[]; yellow: boolean[] };
+export type Sheet = { rows: Map<number, Map<number, Cell>>; red: boolean[]; yellow: boolean[]; merges: { r1: number; c1: number; r2: number; c2: number }[] };
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const de = (s: string) => (s.indexOf("&") < 0 ? s : s.replace(/&(#[xX]?[0-9a-fA-F]+|\w+);/g, (m, c: string) =>
   c[0] === "#" ? String.fromCodePoint(c[1] === "x" || c[1] === "X" ? parseInt(c.slice(2), 16) : +c.slice(1)) : (ENT[c] ?? m)));
@@ -55,7 +55,10 @@ export async function readSheet(buf: ArrayBuffer | Uint8Array): Promise<Sheet> {
   const z = await unzip(bytes);
   const get = async (name: string) => (z.has(name) ? z.get(name)!() : "");
   const wb = await get("xl/workbook.xml"), rels = await get("xl/_rels/workbook.xml.rels");
-  const rid = attr(/<sheet\b[^>]*>/.exec(wb)?.[0] ?? "", "r:id");
+  // Trang tính đang mở khi lưu file (activeTab), bỏ qua trang bị ẩn.
+  const tabs = [...wb.matchAll(/<sheet\b[^>]*>/g)].map((m) => m[0]), visible = tabs.filter((t) => !/state="(hidden|veryHidden)"/.test(t));
+  const active = tabs[+(attr(/<workbookView\b[^>]*>/.exec(wb)?.[0] ?? "", "activeTab") ?? 0)];
+  const rid = attr((active && visible.includes(active) ? active : visible[0]) ?? "", "r:id");
   let target = rid ? attr(new RegExp(`<Relationship\\b[^>]*Id="${rid}"[^>]*>`).exec(rels)?.[0] ?? "", "Target") : undefined;
   if (target) target = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\.\//, "");
   const sheetName = target && z.has(target) ? target : [...z.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
@@ -65,7 +68,7 @@ export async function readSheet(buf: ArrayBuffer | Uint8Array): Promise<Sheet> {
   const fonts = [...(/<fonts\b[\s\S]*?<\/fonts>/.exec(st)?.[0] ?? "").matchAll(/<font\b(?:\/>|[\s\S]*?<\/font>)/g)].map((m) => isRed(colorOf(/<color\b[^>]*>/.exec(m[0])?.[0])));
   const fills = [...(/<fills\b[\s\S]*?<\/fills>/.exec(st)?.[0] ?? "").matchAll(/<fill\b(?:\/>|[\s\S]*?<\/fill>)/g)].map((m) => isYellow(colorOf(/<fgColor\b[^>]*>/.exec(m[0])?.[0])));
   const xfs = [...(/<cellXfs\b[\s\S]*?<\/cellXfs>/.exec(st)?.[0] ?? "").matchAll(/<xf\b[^>]*>/g)].map((m) => [+(attr(m[0], "fontId") ?? 0), +(attr(m[0], "fillId") ?? 0)]);
-  const sheet: Sheet = { rows: new Map(), red: xfs.map(([f]) => !!fonts[f]), yellow: xfs.map(([, f]) => !!fills[f]) };
+  const sheet: Sheet = { rows: new Map(), red: xfs.map(([f]) => !!fonts[f]), yellow: xfs.map(([, f]) => !!fills[f]), merges: [] };
   const xml = await get(sheetName);
   for (const m of xml.matchAll(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
     const [, L, R, a, inner] = m, t = attr(a, "t") ?? "n", s = +(attr(a, "s") ?? 0);
@@ -80,6 +83,7 @@ export async function readSheet(buf: ArrayBuffer | Uint8Array): Promise<Sheet> {
     let row = sheet.rows.get(+R); if (!row) sheet.rows.set(+R, (row = new Map()));
     row.set(colIndex(L), { v, s });
   }
+  for (const m of xml.matchAll(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g)) sheet.merges.push({ r1: +m[2], c1: colIndex(m[1]), r2: +m[4], c2: colIndex(m[3]) });
   return sheet;
 }
 
@@ -95,7 +99,11 @@ export function cellQty(v: string | number | null): number | null | "bad" {
   if (/^-?\d+$/.test(s)) return Number(s);
   return "bad";
 }
-const SKU_RE = /^[0-9][0-9A-Za-z._-]{5,39}$/;
+/** Mã hàng: 6-40 ký tự chữ/số/._-, có ít nhất một chữ số (nhãn line như "GA", "CAPPY/ MINO" không khớp). */
+const SKU_RE = /^(?=.*\d)[0-9A-Za-z][0-9A-Za-z._-]{5,39}$/;
+/** Số gần nguyên do công thức (491.99999999999994) coi là số nguyên. */
+const snap = (q: number) => (Math.abs(q - Math.round(q)) < 1e-6 ? Math.round(q) : q);
+const dateOf = (serial: number) => new Date(Math.round((serial - 25569) * 864e5)).toISOString().slice(0, 10);
 
 export async function parsePlan(buf: ArrayBuffer | Uint8Array): Promise<ParsedPlan> {
   const sh = await readSheet(buf);
@@ -114,8 +122,12 @@ export async function parsePlan(buf: ArrayBuffer | Uint8Array): Promise<ParsedPl
   if (!ca) throw new PlanError("NO_SHIFT", 'Không tìm thấy ô ghi ca (ví dụ "CA 2") phía trên dãy số line.');
   if (ca[1] !== "1" && ca[1] !== "2") throw new PlanError("BAD_SHIFT", `File ghi CA ${ca[1]}; kho chỉ có ca 1 (7h-16h) và ca 2 (16h-24h).`);
   const dm = above.map((t) => /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t)).find(Boolean);
-  if (!dm || +dm[1] < 1 || +dm[1] > 31 || +dm[2] < 1 || +dm[2] > 12) throw new PlanError("NO_DATE", 'Không tìm thấy ngày dạng dd/mm/yyyy ở dòng tiêu đề (ví dụ "Ngày 15/12/2026").');
-  const day = `${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}`;
+  // Ô ngày kiểu Date của Excel lưu dạng số ngày (45000-60000 ≈ năm 2023-2064)
+  const serial = rowNos.filter((r) => r <= head).flatMap((r) => cellsOf(r).map(([, c]) => c.v)).find((v): v is number => typeof v === "number" && v >= 45000 && v < 60000);
+  let day: string;
+  if (dm && +dm[1] >= 1 && +dm[1] <= 31 && +dm[2] >= 1 && +dm[2] <= 12) day = `${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}`;
+  else if (serial !== undefined) day = dateOf(serial);
+  else throw new PlanError("NO_DATE", 'Không tìm thấy ngày dạng dd/mm/yyyy ở dòng tiêu đề (ví dụ "Ngày 15/12/2026").');
   const heads = cellsOf(head).map(([c, cell]) => [c, norm(cell.v).toUpperCase()] as const);
   const find = (re: RegExp) => heads.find(([, t]) => re.test(t))?.[0];
   const firstLine = Math.min(...lineCol.keys());
@@ -125,8 +137,16 @@ export async function parsePlan(buf: ArrayBuffer | Uint8Array): Promise<ParsedPl
   const items = new Map<string, PlanItem>(), warnings = new Map<string, Warning>();
   const warn = (code: WarnCode, sku: string, line: number | "", message: string) => { const key = `${code}:${sku}:${line}`; if (!warnings.has(key)) warnings.set(key, { key, code, message }); };
   let labels = false;
+  // Ô gộp theo chiều dọc ở cột mã/tên/QC/Tổng: các dòng dưới lấy giá trị của ô đầu (không áp cho cột line để khỏi cộng trùng).
+  const fixed = new Set([skuCol, nameCol, qcCol, totalCol].filter((c): c is number => c !== undefined));
+  const at = (r: number, c: number): Cell | undefined => {
+    const own = sh.rows.get(r)?.get(c);
+    if ((own && own.v !== null && own.v !== "") || !fixed.has(c)) return own;
+    const m = sh.merges.find((x) => r > x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2);
+    return m ? sh.rows.get(m.r1)?.get(m.c1) : own;
+  };
   for (const r of rowNos.filter((x) => x > head)) {
-    const row = sh.rows.get(r)!, sv = row.get(skuCol)?.v ?? null;
+    const row = sh.rows.get(r)!, sv = at(r, skuCol)?.v ?? null;
     let sku = typeof sv === "string" ? sv.trim() : "";
     if (typeof sv === "number" && Number.isInteger(sv) && sv >= 1e5) {
       sku = String(sv);
@@ -135,18 +155,20 @@ export async function parsePlan(buf: ArrayBuffer | Uint8Array): Promise<ParsedPl
     if (!SKU_RE.test(sku)) {
       if (items.size && !labels) {
         const txt = [...lineCol.entries()].map(([c, no]) => [no, norm(row.get(c)?.v ?? null)] as const).filter(([, t]) => t && cellQty(t) === "bad");
-        if (txt.length * 3 >= lineCol.size) { labels = true; for (const [no, t] of txt) lines.find((l) => l.no === no)!.label = t.slice(0, 40); }
+        if (txt.length * 3 >= lineCol.size) { labels = true; for (const [no, t] of txt) lines.find((l) => l.no === no)!.label = t.slice(0, 40); continue; }
       }
+      const nums = [...lineCol.entries()].filter(([c]) => { const q = cellQty(row.get(c)?.v ?? null); return typeof q === "number" && q > 0; }).map(([, no]) => no);
+      if (!labels && nums.length) warn("BAD_ROW", "", r, `Dòng ${r} có số thùng ở line ${nums.join(", ")} nhưng không đọc được mã hàng${sku ? ` ("${sku.slice(0, 40)}")` : ""}. Dòng này bị bỏ qua, sửa file rồi tải lại nếu cần.`);
       continue;
     }
-    const qcRaw = qcCol === undefined ? null : cellQty(row.get(qcCol)?.v ?? null), totRaw = totalCol === undefined ? null : cellQty(row.get(totalCol)?.v ?? null);
+    const qcRaw = qcCol === undefined ? null : cellQty(at(r, qcCol)?.v ?? null), totRaw = totalCol === undefined ? null : cellQty(at(r, totalCol)?.v ?? null);
     const qc = typeof qcRaw === "number" && qcRaw > 0 ? Math.round(qcRaw) : null, total = typeof totRaw === "number" && totRaw >= 0 ? Math.round(totRaw) : null;
     let it = items.get(sku.toUpperCase());
-    if (!it) items.set(sku.toUpperCase(), (it = { sku, name: norm(row.get(nameCol)?.v ?? null).slice(0, 200), qc, total, cells: [] }));
+    if (!it) items.set(sku.toUpperCase(), (it = { sku, name: norm(at(r, nameCol)?.v ?? null).slice(0, 200), qc, total, cells: [] }));
     else if (it.qc === null) it.qc = qc;
     for (const [c, no] of lineCol) {
       const cell = row.get(c); if (!cell) continue;
-      const q = cellQty(cell.v);
+      const raw = cellQty(cell.v), q = typeof raw === "number" ? snap(raw) : raw;
       if (q === null || q === 0) continue;
       if (q === "bad") { warn("BAD_CELL", sku, no, `Ô line ${no} của mã ${sku} (dòng ${r}) không phải số: "${norm(cell.v).slice(0, 30)}". Ô này bị bỏ qua.`); continue; }
       if (q < 0) throw new PlanError("NEGATIVE_QTY", `Số thùng âm ở mã ${sku}, line ${no} (dòng ${r}).`);

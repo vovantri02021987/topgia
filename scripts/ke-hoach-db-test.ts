@@ -41,6 +41,8 @@ try {
   await fails("fn_plan_publish", [planner, s1.id, "[]"], /không còn là bản nháp/);
   const late = await call("fn_plan_save", [planner, plan(yest, 2, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 10 }] }]), "x.xlsx"]);
   assert.ok(keys(late).includes("LATE_UPLOAD::"), "ca hôm qua: cảnh báo tải lên sau giờ vào ca"); n++;
+  await q("update production_plans set warnings='[]' where id=$1", [late.id]); // giả lập bản nháp lưu trước giờ vào ca
+  await fails("fn_plan_publish", [planner, late.id, "[]"], /đã qua giờ vào ca/);
   await fails("fn_plan_save", [planner, plan("2020-01-01", 1, [{ sku: "ZZ-PLAN-1", cells: [] }]), "x.xlsx"], /không nằm trong khoảng/);
   await fails("fn_plan_save", [planner, plan(tmr, 3, [{ sku: "ZZ-PLAN-1", cells: [] }]), "x.xlsx"], /ca 1 hoặc ca 2/);
   await fails("fn_plan_save", [planner, plan(tmr, 1, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: -5 }] }]), "x.xlsx"], /không hợp lệ/);

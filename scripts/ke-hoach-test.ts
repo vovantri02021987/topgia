@@ -20,14 +20,15 @@ function cellXml(v: V, ref: string, style = 0): string {
   if ("f" in v) return `<c r="${ref}"${s}><f>${v.f}</f><v>${v.v}</v></c>`;
   return `<c r="${ref}"${s} t="inlineStr"><is>${v.rich.map((t) => `<r><t>${esc(t)}</t></r>`).join("")}</is></c>`;
 }
-function book(rows: V[][], merges = "", compress = false): Uint8Array {
+function book(rows: V[][], merges = "", compress = false, hiddenFirst = false): Uint8Array {
   const NS = "http://schemas.openxmlformats.org", R = `${NS}/officeDocument/2006/relationships`, T = "application/vnd.openxmlformats-officedocument.spreadsheetml", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const sheet = `${H}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((v, c) => cellXml(v, col(c) + (i + 1))).join("")}</row>`).join("")}</sheetData>${merges}</worksheet>`;
   const files: [string, string][] = [
     ["[Content_Types].xml", `${H}<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/></Types>`],
     ["_rels/.rels", `${H}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ["xl/workbook.xml", `${H}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="CA2" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ["xl/_rels/workbook.xml.rels", `${H}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/workbook.xml", `${H}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${R}">${hiddenFirst ? '<bookViews><workbookView activeTab="1"/></bookViews>' : ""}<sheets>${hiddenFirst ? '<sheet name="Cũ" sheetId="9" state="hidden" r:id="rId9"/>' : ""}<sheet name="CA2" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `${H}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId9" Type="${R}/worksheet" Target="worksheets/sheet0.xml"/></Relationships>`],
+    ["xl/worksheets/sheet0.xml", `${H}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>bản cũ</t></is></c></row></sheetData></worksheet>`],
     ["xl/styles.xml", `${H}<styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><color theme="1"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFF0000"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf fontId="1" fillId="2"/></cellStyleXfs><cellXfs count="3"><xf fontId="0" fillId="0"/><xf fontId="1" fillId="0" applyFont="1"/><xf fontId="0" fillId="2" applyFill="1"/></cellXfs></styleSheet>`],
     ["xl/worksheets/sheet1.xml", sheet],
   ];
@@ -100,6 +101,16 @@ const numSku = await parsePlan(book(ca2Rows({ extra: [[2010102999, "Mã ô số"
 assert.ok(numSku.items.some((i) => i.sku === "2010102999") && numSku.warnings.some((w) => w.key === "SKU_NUMERIC:2010102999:"), "mã ô số giữ dạng chữ, có cảnh báo"); n++;
 const badCell = await parsePlan(book(ca2Rows({ cell: (sku, l) => (sku === "02010102001" && l === 2 ? "abc" : undefined) })));
 assert.ok(badCell.warnings.some((w) => w.key === "BAD_CELL:02010102001:2")); n++;
+
+// Mã/tên/QC gộp ô theo chiều dọc qua 2 dòng: dòng dưới vẫn thuộc mã đó
+const merged = await parsePlan(book(ca2Rows({ extra: [[null, null, null, ...L.map((l) => (l === 2 ? 600 : "-")), null]] }), '<mergeCells count="3"><mergeCell ref="D1:R1"/><mergeCell ref="A25:A26"/><mergeCell ref="C25:C26"/></mergeCells>'));
+assert.deepEqual(merged.items.find((i) => i.sku === "02010116002")!.cells.map((c) => [c.line, c.qty]), [[2, 600], [5, 1380]], "ô mã gộp dọc: dòng dưới lấy mã của ô gộp"); n++;
+const lost = await parsePlan(book(ca2Rows({ extra: [["GA", "dòng thiếu mã", 100, ...L.map((l) => (l === 2 ? 600 : "-")), null]] })));
+assert.ok(lost.warnings.some((w) => w.code === "BAD_ROW" && w.message.includes("line 2")), "dòng có số thùng nhưng không có mã: cảnh báo, không bỏ im lặng"); n++;
+const fl = await parsePlan(book(ca2Rows({ cell: (sku, l) => (sku === "02010102001" && l === 1 ? { f: "4.1*120", v: 4.1 * 120 } : undefined) })));
+assert.equal(fl.items[0].cells[0].qty, 492, "công thức ra số gần nguyên được làm tròn"); n++;
+assert.equal((await parsePlan(book(ca2Rows({ head: ["MÃ SP", 46371, "QC PALLET", ...L, "Tổng"] })))).day, "2026-12-15", "ô ngày kiểu Date của Excel"); n++;
+assert.equal((await parsePlan(book(ca2Rows(), MERGE, false, true))).items.length, 23, "bỏ trang tính ẩn, đọc trang đang mở"); n++;
 
 // ---------- File sai ----------
 const code = async (b: Uint8Array) => { try { await parsePlan(b); return "OK"; } catch (e) { return e instanceof PlanError ? e.code : String(e); } };

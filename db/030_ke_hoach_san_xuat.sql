@@ -121,6 +121,9 @@ begin
   select string_agg(w->>'message', '; ') into v_missing from jsonb_array_elements(p.warnings) w
   where not coalesce(p_ack, '[]') ? (w->>'key');
   if v_missing is not null then raise exception 'Chưa xác nhận cảnh báo: %', left(v_missing, 400); end if;
+  -- Lưu nháp trước giờ vào ca nhưng phát hành sau giờ vào ca: vẫn phải xác nhận cảnh báo trễ.
+  if (now() at time zone 'Asia/Ho_Chi_Minh') >= (select starts_at from fn_plan_window(p.plan_day, p.shift_no)) and not coalesce(p_ack, '[]') ? 'LATE_UPLOAD::' then
+    raise exception 'Chưa xác nhận cảnh báo: đã qua giờ vào ca %, kho có thể đã nhận hàng theo bản trước', p.shift_no; end if;
   select id into v_old from production_plans where plan_day = p.plan_day and shift_no = p.shift_no and status = 'PUBLISHED' for update;
   update production_plan_cells c set changed = c.red or (v_old is not null and c.qty is distinct from
       (select o.qty from production_plan_cells o where o.plan_id = v_old and o.sku_code = c.sku_code and o.line_no = c.line_no))

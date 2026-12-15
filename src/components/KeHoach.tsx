@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dmy, dt, fmt, rpc } from "@/components/api";
 import { Err } from "@/components/ui";
-import { currentShift, nowVN } from "@/lib/chot-ca";
+import { currentShift, nowVN, shiftWindow } from "@/lib/chot-ca";
 import { buildBoard, lineTotals, parsePlan, PlanError, planTotals, type BoardData, type ParsedPlan, type PlanView, type Warning } from "@/lib/ke-hoach";
 
 const f1 = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
@@ -15,14 +15,17 @@ const STATUS: Record<string, string> = { DRAFT: "Bản nháp", PUBLISHED: "Đang
 /** Bảng của ca, tự tải lại mỗi 30 giây khi màn hình đang mở; báo khi kế hoạch đổi phiên bản. */
 function useBoard(day: string, no: 1 | 2) {
   const [data, setData] = useState<BoardData>(), [error, setError] = useState(""), [changed, setChanged] = useState<string>("");
-  const last = useRef<{ key: string; version: number | null } | null>(null);
+  const last = useRef<{ key: string; version: number | null } | null>(null), want = useRef("");
+  want.current = `${day}-${no}`;
   const load = useCallback(() => {
     if (!day) return;
+    const key = `${day}-${no}`;
     rpc<BoardData>("plan.board", { day, no }).then((d) => {
-      const key = `${day}-${no}`, v = d.plan?.version ?? null;
+      if (want.current !== key) return; // trả lời của ngày/ca cũ đến muộn: bỏ
+      const v = d.plan?.version ?? null;
       if (last.current?.key === key && last.current.version !== null && last.current.version !== v && v !== null) setChanged(`Kế hoạch vừa cập nhật lên phiên bản ${v} lúc ${dt(d.plan!.published_at!)}. Ô chữ đỏ là ô thay đổi.`);
       last.current = { key, version: v }; setData(d); setError("");
-    }).catch((e) => setError(e.message));
+    }).catch((e) => { if (want.current === key) setError(e.message); });
   }, [day, no]);
   useEffect(() => {
     load();
@@ -100,7 +103,15 @@ function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublis
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   const t = parsed ? planTotals(parsed.items) : null;
-  const allAck = !!saved && saved.warnings.every((w) => ack.has(w.key));
+  // Bản nháp lưu trước giờ vào ca nhưng phát hành sau giờ vào ca: thêm cảnh báo trễ (máy chủ cũng kiểm tra lại).
+  const [clock, setClock] = useState(0);
+  useEffect(() => { setClock(nowVN()); const x = setInterval(() => setClock(nowVN()), 30000); return () => clearInterval(x); }, []);
+  const warns = useMemo(() => {
+    if (!saved || !draft) return [];
+    const late = clock >= shiftWindow(draft.day, draft.no, false).start && !saved.warnings.some((w) => w.code === "LATE_UPLOAD");
+    return late ? [...saved.warnings, { key: "LATE_UPLOAD::", code: "LATE_UPLOAD" as const, message: `Đã qua giờ vào ca ${draft.no} (${draft.no === 1 ? "7h" : "16h"}). Kho có thể đã bắt đầu nhận hàng theo bản trước.` }] : saved.warnings;
+  }, [saved, draft, clock]);
+  const allAck = !!saved && warns.every((w) => ack.has(w.key));
   return (<section className="card cc"><h2>Tải kế hoạch ca</h2>
     <label className="cc-drop"><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
       <b>Chọn file kế hoạch (.xlsx)</b><span className="m">Mẫu như bảng CA 2 ngày 15/12: dòng tiêu đề có ngày, ô &quot;CA n&quot;, dãy số line, cột QC PALLET, cột Tổng. File đọc ngay trên máy này.</span></label>
@@ -111,9 +122,9 @@ function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublis
       <button className="btn" disabled={busy} onClick={save}>Lưu bản nháp và kiểm tra</button></div>}
     {saved && draft && <div style={{ marginTop: 10 }}>
       <p>Bản nháp <b>v{saved.version}</b> · ca {draft.no} ngày {dmy(draft.day)} · {draft.file}</p>
-      {saved.warnings.length ? <fieldset className="kh-warn"><legend>Xác nhận {saved.warnings.length} cảnh báo trước khi phát hành</legend>
-        {saved.warnings.map((w) => <label key={w.key} className="check"><input type="checkbox" checked={ack.has(w.key)} onChange={(e) => { const s = new Set(ack); if (e.target.checked) s.add(w.key); else s.delete(w.key); setAck(s); }} /> {w.message}</label>)}
-        <button type="button" className="btn alt" onClick={() => setAck(new Set(saved.warnings.map((w) => w.key)))}>Đã xem, xác nhận tất cả</button></fieldset>
+      {warns.length ? <fieldset className="kh-warn"><legend>Xác nhận {warns.length} cảnh báo trước khi phát hành</legend>
+        {warns.map((w) => <label key={w.key} className="check"><input type="checkbox" checked={ack.has(w.key)} onChange={(e) => { const s = new Set(ack); if (e.target.checked) s.add(w.key); else s.delete(w.key); setAck(s); }} /> {w.message}</label>)}
+        <button type="button" className="btn alt" onClick={() => setAck(new Set(warns.map((w) => w.key)))}>Đã xem, xác nhận tất cả</button></fieldset>
         : <p className="msg ok">Không có cảnh báo.</p>}
       <PlanTable plan={draft} />
       <button className="btn cc-go" disabled={busy || !allAck} onClick={publish}>{allAck ? `Phát hành v${saved.version} cho kho` : "Tích đủ các cảnh báo để phát hành"}</button>
@@ -197,7 +208,7 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
     </div>
     {changed && <p className="msg problem kh-banner" role="status">{changed} <button type="button" className="btn alt" onClick={clearChanged}>Đã xem</button></p>}
     <Err e={error} />
-    {data && !mobile && data.can.manage && <Upload drafts={data.day === day && data.no === no ? data.drafts : []} onPublished={(d, n) => { setDay(d); setNo(n); reload(); }} />}
+    {data && !mobile && data.can.manage && <Upload drafts={data.day === day && data.no === no ? data.drafts : []} onPublished={(d, n) => { if (d === day && n === no) reload(); else { setDay(d); setNo(n); } }} />}
     {data && !plan && <p className="card m">Ca {no} ngày {dmy(day)} chưa có kế hoạch phát hành.{data.received.length ? ` Kho đã nhận ${fmt(data.received.reduce((s, r) => s + r.qty, 0))} thùng hàng nhà máy trong ca.` : ""}</p>}
     {data && plan && <>
       <p className="m">Phiên bản {plan.version} · phát hành {plan.published_by} lúc {dt(plan.published_at!)} · {plan.file} · tự cập nhật mỗi 30 giây. Đã nhận = phiếu cất hàng nhà máy từ {no === 1 ? "7h đến 16h" : "16h đến 24h"} (mọi kho).</p>
