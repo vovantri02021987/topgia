@@ -7,6 +7,7 @@ export default async function MobileHome() {
   const u = await requireUser();
   if (u.role === "STAFF") redirect("/mobile/count");
   if (u.perms.includes("map.view")) redirect("/mobile/map");
+  if (u.perms.includes("plan.view")) redirect("/mobile/ke-hoach");
   const first = OPS.find((o) => u.perms.includes(o.perm));
   redirect(first ? "/mobile/" + first.op : "/office");
 }

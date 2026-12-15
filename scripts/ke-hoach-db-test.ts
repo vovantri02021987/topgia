@@ -1,0 +1,108 @@
+// Kiểm thử nghiệp vụ kế hoạch sản xuất theo ca (db/030) trong một giao dịch rồi ROLLBACK: không để lại dữ liệu.
+// Chạy: npm run db:test:ke-hoach (chỉ trên database thử nghiệm).
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { client } from "./pg";
+const c = client(); await c.connect(); await c.query("begin");
+let n = 0;
+const q = async (sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows;
+const call = async (fn: string, args: unknown[]) => (await q(`select ${fn}(${args.map((_, i) => "$" + (i + 1))}) r`, args))[0].r;
+async function fails(fn: string, args: unknown[], re: RegExp) {
+  await c.query("savepoint s");
+  await assert.rejects(call(fn, args), re); await c.query("rollback to savepoint s"); n++;
+}
+const user = async (code: string, role: string) => (await q("insert into users(emp_code,name,role,password_hash,must_change) values ($1,$1,$2,'x',false) returning id", [code, role]))[0].id as number;
+const j = JSON.stringify;
+type Cell = { line: number; qty: number; red?: boolean };
+const plan = (day: string, no: number, items: { sku: string; qc?: number | null; cells: Cell[] }[], warnings: object[] = []) => j({
+  day, no, lines: [{ no: 1, label: "GA", flagged: false }, { no: 3, label: "GAĐ", flagged: true }], warnings,
+  items: items.map((i) => ({ sku: i.sku, name: "Tên " + i.sku, qc: i.qc === undefined ? 100 : i.qc, total: 999, cells: i.cells })),
+});
+const keys = (r: { warnings: { key: string }[] }) => r.warnings.map((w) => w.key);
+try {
+  const [{ today, yest, tmr }] = await q("select fn_today()::text today, (fn_today()-1)::text yest, (fn_today()+1)::text tmr");
+  const admin = await user("KH-ADMIN", "ADMIN"), planner = await user("KH-PLAN", "PLAN"), lead = await user("KH-LEAD", "LEAD"), staff = await user("KH-STAFF", "STAFF"), qc = await user("KH-QC", "QC");
+  await call("fn_sku_import", [admin, j([{ code: "ZZ-PLAN-1", name: "Khăn 1", cases_per_pallet: 80 }, { code: "ZZ-PLAN-2", name: "Khăn 2" }])]);
+
+  // Quyền
+  await fails("fn_plan_save", [staff, plan(tmr, 1, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 100 }] }]), "a.xlsx"], /không có quyền/);
+  await fails("fn_plan_save", [lead, plan(tmr, 1, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 100 }] }]), "a.xlsx"], /không có quyền/);
+  await call("fn_user_save", [admin, "KH-PLAN2", "Kế hoạch 2", "PLAN", true, "x"]);
+  assert.equal((await q("select role from users where emp_code='KH-PLAN2'"))[0].role, "PLAN", "tạo được tài khoản vai trò Kế hoạch"); n++;
+
+  // Lưu bản nháp, phiên bản, cảnh báo
+  const s1 = await call("fn_plan_save", [planner, plan(tmr, 1, [{ sku: "zz-plan-1", cells: [{ line: 1, qty: 400 }, { line: 3, qty: 1800, red: true }] }, { sku: "ZZ-NOPE", qc: null, cells: [{ line: 3, qty: 50 }] }],
+    [{ key: "MISSING_QC:ZZ-NOPE:", code: "MISSING_QC", message: "Thiếu QC" }]), "ca1.xlsx"]);
+  assert.equal(s1.version, 1); n++;
+  assert.deepEqual(keys(s1), ["MISSING_QC:ZZ-NOPE:", "UNKNOWN_SKU::"], "giữ cảnh báo từ file, thêm mã chưa có trong danh mục; ca ngày mai không báo trễ"); n++;
+  const s2 = await call("fn_plan_save", [planner, plan(tmr, 1, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 400 }, { line: 3, qty: 1800, red: true }] }]), "ca1.xlsx"]);
+  assert.equal(s2.version, 2); n++;
+  assert.deepEqual((await q("select version, status from production_plans where id in ($1,$2) order by version", [s1.id, s2.id])).map((r) => r.status), ["SUPERSEDED", "DRAFT"], "bản nháp cũ bị thay"); n++;
+  await fails("fn_plan_publish", [planner, s1.id, "[]"], /không còn là bản nháp/);
+  const late = await call("fn_plan_save", [planner, plan(yest, 2, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 10 }] }]), "x.xlsx"]);
+  assert.ok(keys(late).includes("LATE_UPLOAD::"), "ca hôm qua: cảnh báo tải lên sau giờ vào ca"); n++;
+  await fails("fn_plan_save", [planner, plan("2020-01-01", 1, [{ sku: "ZZ-PLAN-1", cells: [] }]), "x.xlsx"], /không nằm trong khoảng/);
+  await fails("fn_plan_save", [planner, plan(tmr, 3, [{ sku: "ZZ-PLAN-1", cells: [] }]), "x.xlsx"], /ca 1 hoặc ca 2/);
+  await fails("fn_plan_save", [planner, plan(tmr, 1, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: -5 }] }]), "x.xlsx"], /không hợp lệ/);
+  await fails("fn_plan_save", [planner, plan(tmr, 1, [{ sku: "ZZ-PLAN-1", cells: [] }, { sku: "zz-plan-1", cells: [] }]), "x.xlsx"], /trùng/);
+
+  // Phát hành
+  const p1 = await call("fn_plan_save", [planner, plan(today, 2, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 400 }, { line: 3, qty: 1800, red: true }] }, { sku: "ZZ-PLAN-2", cells: [{ line: 1, qty: 200 }] }],
+    [{ key: "FRACTIONAL_PALLET:ZZ-PLAN-1:3", code: "FRACTIONAL_PALLET", message: "Pallet lẻ" }]), "ca2.xlsx"]);
+  await fails("fn_plan_publish", [planner, p1.id, "[]"], /Chưa xác nhận cảnh báo/);
+  await fails("fn_plan_publish", [staff, p1.id, j(keys(p1))], /không có quyền/);
+  const pub1 = await call("fn_plan_publish", [planner, p1.id, j(keys(p1))]);
+  assert.deepEqual([pub1.version, pub1.changed], [p1.version, 1], "bản đầu: chỉ ô chữ đỏ là thay đổi"); n++;
+  await fails("fn_plan_publish", [planner, p1.id, j(keys(p1))], /không còn là bản nháp/);
+  const b1 = await call("fn_plan_board", [staff, today, 2]);
+  assert.deepEqual([b1.plan.version, b1.plan.items.length, b1.plan.items[0].cells.map((x: Cell) => x.qty), b1.can], [p1.version, 2, [400, 1800], { manage: false, report: false }]); n++;
+  assert.equal((await call("fn_plan_board", [staff, tmr, 1])).plan, null, "ca chưa phát hành: không có bảng"); n++;
+  await fails("fn_plan_board", [staff, today, 3], /Ca phải/);
+  assert.equal((await call("fn_plan_get", [qc, s2.id])).status, "DRAFT", "xem trước được bản nháp"); n++;
+
+  // Bản mới: đổi 1 ô, bỏ ZZ-PLAN-2
+  const p2 = await call("fn_plan_save", [planner, plan(today, 2, [{ sku: "ZZ-PLAN-1", cells: [{ line: 1, qty: 400 }, { line: 3, qty: 1600 }] }]), "ca2-sua.xlsx"]);
+  assert.ok(keys(p2).includes("ALREADY_PUBLISHED::")); n++;
+  const pub2 = await call("fn_plan_publish", [planner, p2.id, j(keys(p2))]);
+  assert.deepEqual([pub2.changed, pub2.removed], [1, 1], "ô đổi số là thay đổi, ô bị bỏ được đếm"); n++;
+  const b2 = await call("fn_plan_board", [staff, today, 2]);
+  assert.deepEqual(b2.plan.items[0].cells.map((x: Cell & { changed: boolean }) => [x.line, x.changed]), [[1, false], [3, true]]); n++;
+  assert.deepEqual((await q("select status from production_plans where id=$1", [p1.id]))[0].status, "SUPERSEDED"); n++;
+  await c.query("savepoint s");
+  await assert.rejects(q("update production_plans set status='PUBLISHED' where id=$1", [p1.id]), /duplicate key|unique/); await c.query("rollback to savepoint s"); n++;
+  const list = await call("fn_plan_list", [staff, yest, tmr]);
+  assert.deepEqual(list.filter((r: { day: string; no: number }) => r.day === today && r.no === 2).map((r: { version: number; status: string }) => [r.version, r.status]),
+    [[p2.version, "PUBLISHED"], [p1.version, "SUPERSEDED"]]); n++;
+
+  // Line báo sản lượng
+  const rep = (u: number, sku: string, line: number, qty: number, note: string | null = null, day = today, no = 2, id = randomUUID()) => [u, day, no, sku, line, qty, note, id];
+  await fails("fn_output_report", rep(staff, "ZZ-PLAN-1", 3, 500), /không có quyền/);
+  const rid = randomUUID();
+  assert.equal((await call("fn_output_report", rep(lead, "zz-plan-1", 3, 500, null, today, 2, rid))).total, 500); n++;
+  assert.equal((await call("fn_output_report", rep(lead, "ZZ-PLAN-1", 3, 500, null, today, 2, rid))).repeat, true, "bấm gửi hai lần không ghi hai lần"); n++;
+  await fails("fn_output_report", rep(lead, "ZZ-PLAN-1", 3, -100), /ghi lý do/);
+  assert.equal((await call("fn_output_report", rep(lead, "ZZ-PLAN-1", 3, -100, "Báo nhầm"))).total, 400); n++;
+  await fails("fn_output_report", rep(lead, "ZZ-PLAN-1", 3, -999, "sửa"), /sẽ âm/);
+  await fails("fn_output_report", rep(lead, "ZZ-PLAN-1", 3, 10, null, tmr, 1), /hôm nay hoặc hôm qua/);
+  await fails("fn_output_report", rep(lead, "ZZ-PLAN-1", 3, 10, null, today, 1), /chưa có kế hoạch phát hành/);
+  await call("fn_output_report", rep(lead, "ZZ-PLAN-2", 1, 150));
+  await c.query("savepoint s");
+  await assert.rejects(q("delete from production_outputs"), /không được sửa/); await c.query("rollback to savepoint s"); n++;
+
+  // Đã nhận: phiếu cất hàng nhà máy trong khung ca 2 (16:00-24:00 giờ VN), cộng mọi kho
+  const recv = (sku: string, qty: number, at: string, source = "FACTORY", wh = "8000") => q(
+    `insert into stock_ops(doc_no, kind, wh, to_bin, sku_code, lot_code, exp_date, qty, source, request_id, actor_id, at)
+     values ($1,'RECEIVE',$2,'X',$3,'L1','2030-01-01',$4,$5,$6,$7,($8::timestamp at time zone 'Asia/Ho_Chi_Minh'))`, ["T-" + randomUUID(), wh, sku, qty, source, randomUUID(), admin, at]);
+  await recv("ZZ-PLAN-1", 200, `${today} 16:00:00`);
+  await recv("ZZ-PLAN-1", 100, `${today} 23:59:00`, "FACTORY", "6000");
+  await recv("ZZ-PLAN-1", 7, `${today} 15:59:00`);
+  await recv("ZZ-PLAN-1", 9, `${tmr} 00:00:00`);
+  await recv("ZZ-PLAN-1", 11, `${today} 17:00:00`, "OEM");
+  const b3 = await call("fn_plan_board", [lead, today, 2]);
+  assert.deepEqual(b3.received, [{ sku: "ZZ-PLAN-1", qty: 300 }], "chỉ tính hàng nhà máy cất trong khung ca, cộng mọi kho"); n++;
+  assert.deepEqual(b3.reported, [{ sku: "ZZ-PLAN-1", line: 3, qty: 400 }, { sku: "ZZ-PLAN-2", line: 1, qty: 150 }], "số báo vẫn giữ cho mã đã bị bỏ khỏi kế hoạch"); n++;
+  assert.deepEqual(b3.can, { manage: false, report: true }); n++;
+  const au = await call("fn_audit_list", [admin, 1, planner, null, null, null]);
+  assert.ok(au.rows.some((r: { action: string }) => r.action === "PLAN_PUBLISH") && au.rows.some((r: { action: string }) => r.action === "PLAN_UPLOAD"), "ghi nhật ký"); n++;
+  console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất`);
+} finally { await c.query("rollback"); await c.end(); }

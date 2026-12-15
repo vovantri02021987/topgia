@@ -25,7 +25,9 @@ function files(sheets: Sheet[]): [string, string][] {
 }
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-export function xlsx(sheets: Sheet[]): Uint8Array<ArrayBuffer> {
+export const xlsx = (sheets: Sheet[]) => zip(files(sheets));
+/** Đóng gói các file văn bản thành zip không nén (đủ cho xlsx). */
+export function zip(list: [string, string][]): Uint8Array<ArrayBuffer> {
   const enc = new TextEncoder(), parts: Uint8Array[] = [], dir: Uint8Array[] = [];
   const rec = (fields: [number, 2 | 4][], tail: Uint8Array) => {
     const out = new Uint8Array(fields.reduce((n, f) => n + f[1], 0) + tail.length), v = new DataView(out.buffer);
@@ -33,7 +35,6 @@ export function xlsx(sheets: Sheet[]): Uint8Array<ArrayBuffer> {
     out.set(tail, at); return out;
   };
   let offset = 0;
-  const list = files(sheets);
   for (const [name, text] of list) {
     const n = enc.encode(name), data = enc.encode(text), crc = crc32(data);
     // 0x21 = ngày 01/01/1980, cờ 0x800 = tên UTF-8

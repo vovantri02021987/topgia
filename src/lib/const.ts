@@ -16,5 +16,5 @@ export const WAREHOUSES = {
 export type Wh = keyof typeof WAREHOUSES;
 export const WH_CODES = Object.keys(WAREHOUSES) as [Wh, ...Wh[]];
 export const asWh = (v: unknown): Wh => (typeof v === "string" && Object.hasOwn(WAREHOUSES, v) ? (v as Wh) : "8000");
-export const ROLES = { ADMIN: "Quản trị", KEEPER: "Thủ kho", LEAD: "Tổ trưởng", DATA: "Nhân viên data", QC: "QC", STAFF: "Nhân viên kho" } as const;
+export const ROLES = { ADMIN: "Quản trị", KEEPER: "Thủ kho", LEAD: "Tổ trưởng", DATA: "Nhân viên data", QC: "QC", STAFF: "Nhân viên kho", PLAN: "Kế hoạch sản xuất" } as const;
 export type Role = keyof typeof ROLES;

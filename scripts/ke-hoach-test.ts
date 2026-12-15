@@ -1,0 +1,129 @@
+// Kiểm thử bộ đọc file kế hoạch sản xuất (src/lib/ke-hoach.ts) trên file mẫu dựng lại từ bảng CA 2 ngày 15/12/2026, và phần ghép kế hoạch với thực tế.
+// Chạy: npm run test:ke-hoach. Không cần database.
+import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
+import { buildBoard, cellQty, lineTotals, parsePlan, PlanError, planTotals, type PlanView } from "../src/lib/ke-hoach";
+import { zip } from "../src/lib/xlsx";
+let n = 0;
+
+// ---------- Dựng file xlsx mẫu (có chữ đỏ, nền vàng, ô gộp "CA 2") ----------
+type V = string | number | null | { f: string; v: number } | { rich: string[] } | { s: number; v: string | number };
+const col = (i: number): string => (i < 26 ? "" : col(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const RED = 1, YELLOW = 2;
+function cellXml(v: V, ref: string, style = 0): string {
+  if (v === null || v === "") return "";
+  if (typeof v === "object" && "s" in v) return cellXml(v.v, ref, v.s);
+  const s = style ? ` s="${style}"` : "";
+  if (typeof v === "number") return `<c r="${ref}"${s}><v>${v}</v></c>`;
+  if (typeof v === "string") return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+  if ("f" in v) return `<c r="${ref}"${s}><f>${v.f}</f><v>${v.v}</v></c>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is>${v.rich.map((t) => `<r><t>${esc(t)}</t></r>`).join("")}</is></c>`;
+}
+function book(rows: V[][], merges = "", compress = false): Uint8Array {
+  const NS = "http://schemas.openxmlformats.org", R = `${NS}/officeDocument/2006/relationships`, T = "application/vnd.openxmlformats-officedocument.spreadsheetml", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const sheet = `${H}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((v, c) => cellXml(v, col(c) + (i + 1))).join("")}</row>`).join("")}</sheetData>${merges}</worksheet>`;
+  const files: [string, string][] = [
+    ["[Content_Types].xml", `${H}<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/></Types>`],
+    ["_rels/.rels", `${H}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `${H}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="CA2" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `${H}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", `${H}<styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><color theme="1"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFF0000"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf fontId="1" fillId="2"/></cellStyleXfs><cellXfs count="3"><xf fontId="0" fillId="0"/><xf fontId="1" fillId="0" applyFont="1"/><xf fontId="0" fillId="2" applyFill="1"/></cellXfs></styleSheet>`],
+    ["xl/worksheets/sheet1.xml", sheet],
+  ];
+  if (!compress) return zip(files);
+  // Excel thật nén deflate: dựng zip nén để kiểm tra đường giải nén.
+  const enc = new TextEncoder(), parts: Buffer[] = [], dir: Buffer[] = []; let off = 0;
+  for (const [name, text] of files) {
+    const nm = Buffer.from(enc.encode(name)), raw = Buffer.from(enc.encode(text)), data = deflateRawSync(raw);
+    const loc = Buffer.alloc(30); loc.writeUInt32LE(0x04034b50, 0); loc.writeUInt16LE(20, 4); loc.writeUInt16LE(0x800, 6); loc.writeUInt16LE(8, 8); loc.writeUInt32LE(data.length, 18); loc.writeUInt32LE(raw.length, 22); loc.writeUInt16LE(nm.length, 26);
+    const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(0x800, 8); cd.writeUInt16LE(8, 10); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(raw.length, 24); cd.writeUInt16LE(nm.length, 28); cd.writeUInt32LE(off, 42);
+    parts.push(loc, nm, data); dir.push(cd, nm); off += 30 + nm.length + data.length;
+  }
+  const d = Buffer.concat(dir), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(d.length, 12); end.writeUInt32LE(off, 16);
+  return new Uint8Array(Buffer.concat([...parts, d, end]));
+}
+
+// Bảng CA 2 ngày 15/12/2026: [mã, tên, QC pallet, tổng, {line: số thùng}], "r" = chữ đỏ
+const DATA: [string, string, number | null, number, Record<number, number | `${number}r`>][] = [
+  ["02010102001", "1 thùng 16 gói giấy ăn 3 màu", 200, 800, { 1: 400 }], ["02010102008", "1 thùng 30 gói giấy ăn 3 màu", 96, 2304, { 1: 1152 }],
+  ["02010102002", "1 thùng 46 gói giấy ăn 3 màu", 50, 600, { 1: 300 }], ["02010101001", "1 bịch 10 gói giấy ăn đa sắc", 140, 420, {}],
+  ["02010101008", "1 thùng 20 gói giấy ăn đa sắc", 100, 800, {}], ["02010101011", "1 thùng 30 gói giấy ăn đa sắc", 80, 960, {}],
+  ["0201010100105", "1 thùng 30 gói giấy ăn Tết 2027", 96, 3072, { 15: 1536 }], ["0201010100106", "1 thùng 40 gói giấy ăn Tết 2027", 72, 576, { 15: "576r" }],
+  ["02010106005", "1 thùng 16 gói giấy ăn sắc hạ", 125, 750, { 14: 375 }], ["02010106014", "1 thùng 20 gói giấy ăn sắc hạ", 100, 1000, { 14: 500 }],
+  ["02010106008", "1 thùng 30 gói giấy ăn sắc hạ (cấp thùng 40 đa sắc)", 80, 3400, { 3: "1800r", 14: 800 }], ["0209020100025", "1 thùng 20 gói giấy ăn Giagia 4 lớp", 160, 960, { 2: 480 }],
+  ["0209020100024", "1 thùng 30 gói giấy ăn Giagia 4 lớp", 120, 2160, { 2: 1080 }], ["02010101009", "1 thùng 6 bịch giấy vệ sinh rút đáy đa sắc", 70, 4340, {}],
+  ["02010101012", "1 thùng 10 bịch giấy vệ sinh rút đáy đa sắc", 40, 400, {}], ["02010101013", "1 thùng 12 bịch giấy vệ sinh rút đáy đa sắc", 28, 3920, { 9: "1064r", 10: "1064r", 12: "1064r" }],
+  ["02010104001", "1 thùng 6 bịch giấy vệ sinh rút đáy tiểu hạ", 96, 19584, { 8: 3072, 11: 2880, 13: 2400 }], ["02010113001", "1 thùng 4 bịch khăn giấy rút đáy đa năng PIO", 132, 2772, { 4: "1452r", 6: 660 }],
+  ["02010113003", "1 thùng 5 bịch khăn giấy rút đáy đa năng PIO", 132, 7788, { 4: "2244r", 6: 2772 }], ["0201011500011", "1 thùng 4 bịch giấy vệ sinh rút đáy Cappy (thùng 5 mino+quà)", null, 2000, { 7: 1000 }],
+  ["02010115002", "1 thùng 10 bịch giấy vệ sinh rút đáy Cappy", 60, 3600, { 7: 1800 }], ["02010116001", "1 thùng 5 bịch giấy vệ sinh rút đáy Mino", 96, 1728, { 5: 864 }],
+  ["02010116002", "1 thùng 10 bịch giấy vệ sinh rút đáy Mino", 60, 2760, { 5: 1380 }],
+];
+const LABELS = ["GA", "GA", "GAĐ", "PIO", "CAPPY/ MINO", "PIO", "CAPPY/ MINO", "TH", "ĐS", "ĐS", "TH", "ĐS", "TH", "GA", "GA"], YEL = [3, 4, 9, 10, 12, 15];
+const L = Array.from({ length: 15 }, (_, i) => i + 1);
+function ca2Rows(o: { head?: V[]; caText?: string; extra?: V[][]; cell?: (sku: string, line: number) => V | undefined } = {}): V[][] {
+  const top: V[] = [null, null, null, o.caText ?? "CA 2"];
+  const head: V[] = o.head ?? ["MÃ SP", "Ngày 15/12/2026", "QC PALLET", ...L.map((l) => (YEL.includes(l) ? { s: YELLOW, v: l } : l)), "Tổng"];
+  const body = DATA.map(([sku, name, qc, total, cells]): V[] => [sku, name, qc, ...L.map((l) => {
+    const x = o.cell?.(sku, l); if (x !== undefined) return x;
+    const v = cells[l]; if (v === undefined) return "-";
+    return typeof v === "string" ? { s: RED, v: Number(v.slice(0, -1)) } : v;
+  }), total]);
+  return [top, head, ...body, ...(o.extra ?? []), [null, null, null, ...LABELS, 1]];
+}
+const MERGE = '<mergeCells count="1"><mergeCell ref="D1:R1"/></mergeCells>';
+
+// ---------- Đọc file CA 2 ----------
+for (const compress of [false, true]) {
+  const p = await parsePlan(book(ca2Rows(), MERGE, compress));
+  assert.deepEqual([p.day, p.no, p.items.length, p.lines.length], ["2026-12-15", 2, 23, 15], "ngày, ca, số mã, số line"); n++;
+  const all = p.items.flatMap((i) => i.cells);
+  assert.equal(all.reduce((s, c) => s + c.qty, 0), 32715, "tổng thùng của ca"); n++;
+  assert.equal(p.items.reduce((s, i) => s + (i.total ?? 0), 0), 66694, "cột Tổng lưu nguyên"); n++;
+  assert.deepEqual(p.lines.filter((l) => l.flagged).map((l) => l.no), YEL, "line tô vàng"); n++;
+  assert.deepEqual([p.lines[2].label, p.lines[4].label, p.lines[7].label], ["GAĐ", "CAPPY/ MINO", "TH"], "nhãn line"); n++;
+  assert.equal(all.filter((c) => c.red).length, 7, "7 ô chữ đỏ"); n++;
+  assert.deepEqual(planTotals(p.items), { qty: 32715, pallets: 413.5, cellsWithoutQc: 1 }, "413,5 pallet, 1 ô thiếu QC"); n++;
+  assert.deepEqual(p.warnings.map((w) => w.key), ["FRACTIONAL_PALLET:02010106008:3", "MISSING_QC:0201011500011:"], "đúng 2 cảnh báo"); n++;
+  assert.equal(p.items[0].sku, "02010102001", "giữ số 0 đầu mã"); n++;
+}
+assert.equal((await parsePlan(book(ca2Rows({ caText: "CA 1" })))).no, 1); n++;
+
+// ---------- Ô đặc biệt ----------
+const odd = await parsePlan(book(ca2Rows({ cell: (sku, l) => sku === "02010102008" && l === 1 ? { rich: ["1,", "152"] } : sku === "02010102001" && l === 1 ? { f: "200*2", v: 400 } : sku === "02010102002" && l === 1 ? "1.152" : sku === "02010101001" && l === 2 ? "  " : undefined })));
+assert.deepEqual(odd.items.slice(0, 4).map((i) => i.cells.map((c) => c.qty)), [[400], [1152], [1152], []], "công thức, rich text, chuỗi có dấu nghìn; ô trống bỏ qua"); n++;
+assert.deepEqual([cellQty("1,152"), cellQty("1.152"), cellQty("-"), cellQty(""), cellQty("12"), cellQty("abc"), cellQty(5)], [1152, 1152, null, null, 12, "bad", 5]); n++;
+const dup = await parsePlan(book(ca2Rows({ extra: [["02010102001", "1 thùng 16 gói (dòng 2)", 200, 100, ...L.slice(1).map(() => "-"), 0]] })));
+assert.deepEqual([dup.items.length, dup.items[0].cells], [23, [{ line: 1, qty: 500, red: false }]], "mã lặp: cộng dồn cùng line"); n++;
+assert.ok(dup.warnings.some((w) => w.key === "DUPLICATE_CELL:02010102001:1")); n++;
+const numSku = await parsePlan(book(ca2Rows({ extra: [[2010102999, "Mã ô số", 100, 100, 100, ...L.slice(1).map(() => "-"), 100]] })));
+assert.ok(numSku.items.some((i) => i.sku === "2010102999") && numSku.warnings.some((w) => w.key === "SKU_NUMERIC:2010102999:"), "mã ô số giữ dạng chữ, có cảnh báo"); n++;
+const badCell = await parsePlan(book(ca2Rows({ cell: (sku, l) => (sku === "02010102001" && l === 2 ? "abc" : undefined) })));
+assert.ok(badCell.warnings.some((w) => w.key === "BAD_CELL:02010102001:2")); n++;
+
+// ---------- File sai ----------
+const code = async (b: Uint8Array) => { try { await parsePlan(b); return "OK"; } catch (e) { return e instanceof PlanError ? e.code : String(e); } };
+assert.equal(await code(book(ca2Rows({ head: ["MÃ SP", "Ngày 15/12/2026", "QC PALLET", "a", "b", "c", "Tổng"] }))), "NO_LINE_HEADER"); n++;
+assert.equal(await code(book(ca2Rows({ head: ["MÃ SP", "Ngày", "QC PALLET", ...L, "Tổng"] }))), "NO_DATE"); n++;
+assert.equal(await code(book(ca2Rows({ caText: "KẾ HOẠCH" }))), "NO_SHIFT"); n++;
+assert.equal(await code(book(ca2Rows({ caText: "CA 3" }))), "BAD_SHIFT"); n++;
+assert.equal(await code(book(ca2Rows({ cell: (sku, l) => (sku === "02010102001" && l === 1 ? -5 : undefined) }))), "NEGATIVE_QTY"); n++;
+assert.equal(await code(book(ca2Rows({ cell: (sku, l) => (sku === "02010102001" && l === 1 ? 10.5 : undefined) }))), "BAD_QTY"); n++;
+assert.equal(await code(new TextEncoder().encode("không phải xlsx")), "BAD_FILE"); n++;
+assert.equal(await code(book([[null, null, null, "CA 2"], ["MÃ SP", "Ngày 15/12/2026", "QC", ...L, "Tổng"]])), "NO_ITEMS"); n++;
+
+// ---------- Ghép kế hoạch với thực tế ----------
+const p = await parsePlan(book(ca2Rows()));
+const view: PlanView = { id: 1, day: p.day, no: p.no, version: 1, status: "PUBLISHED", file: "ca2.xlsx", lines: p.lines, warnings: [], uploaded_by: "KH", uploaded_at: "", published_by: "KH", published_at: "",
+  items: p.items.map((i) => ({ ...i, known: true, cells: i.cells.map((c) => ({ ...c, changed: c.red })) })) };
+const b = buildBoard(view, [{ sku: "02010106008", line: 3, qty: 800 }, { sku: "02010106008", line: 14, qty: 400 }, { sku: "ZZ-NGOAI", line: 1, qty: 50 }], [{ sku: "02010106008", qty: 960 }, { sku: "ZZ-KHAC", qty: 10 }]);
+const r = b.rows.find((x) => x.sku === "02010106008")!;
+assert.deepEqual([r.planned, r.reported, r.received, r.remaining, r.incoming, r.pallets, r.palletsRemaining, r.byLine.get(3)], [2600, 1200, 960, 1640, 240, 32.5, 20.5, 800]); n++;
+assert.deepEqual(b.extra, [{ sku: "ZZ-KHAC", reported: 0, received: 10 }, { sku: "ZZ-NGOAI", reported: 50, received: 0 }], "mã có báo/nhận nhưng không có trong kế hoạch"); n++;
+assert.deepEqual([b.totals.planned, b.totals.pallets, b.totals.received, b.totals.remaining], [32715, 413.5, 960, 32715 - 960]); n++;
+const lt = lineTotals(view);
+assert.deepEqual([lt.get(3)!.qty, lt.get(3)!.pallets, lt.get(3)!.skus[0].changed, lt.get(7)!.pallets], [1800, 22.5, true, 30], "thẻ line: line 3 có 22,5 pallet, số đỏ"); n++;
+assert.deepEqual(buildBoard(null, [], []).rows, []); n++;
+console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất (đọc file)`);
+// Ghi file mẫu ra đĩa để thử tay trên giao diện: KH_FIXTURE_OUT=/tmp/ca2.xlsx npm run test:ke-hoach
+if (process.env.KH_FIXTURE_OUT) { (await import("node:fs")).writeFileSync(process.env.KH_FIXTURE_OUT, book(ca2Rows(), MERGE, true)); console.log("Đã ghi", process.env.KH_FIXTURE_OUT); }
