@@ -88,6 +88,11 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "plan.publish": act(z.object({ id: z.number().int().positive(), ack: z.array(z.string().max(120)).max(400) }), (me, i) => call("fn_plan_publish", [me, i.id, JSON.stringify(i.ack)])),
   "output.report": act(z.object({ day, no: shiftNo, sku: code, line: z.number().int().min(1).max(99), qty: z.number().int().min(-1_000_000).max(1_000_000).refine((v) => v !== 0),
     note: z.string().trim().max(300).default(""), requestId: z.uuid() }), (me, i) => call("fn_output_report", [me, i.day, i.no, i.sku, i.line, i.qty, i.note, i.requestId])),
+  "line.stop": act(z.object({ line: z.number().int().min(1).max(99), reason: z.enum(["MAY_HU", "NGUYEN_LIEU", "DIEN", "CHAT_LUONG", "KHAC"]), note: z.string().trim().max(300).default(""), requestId: z.uuid() }),
+    (me, i) => call("fn_line_stop", [me, i.line, i.reason, i.note, i.requestId])),
+  "line.resume": act(z.object({ id: z.number().int().positive(), note: z.string().trim().max(300).default("") }), (me, i) => call("fn_line_resume", [me, i.id, i.note])),
+  "line.hours": act(z.object({ day, no: shiftNo, line: z.number().int().min(1).max(99), hours: z.number().min(0).max(12).nullable() }),
+    (me, i) => call("fn_line_hours", [me, i.day, i.no, i.line, i.hours])),
   "user.list": act(z.object({}), (me) => call("fn_user_list", [me])),
   "user.save": act(z.object({ emp: z.string().trim().regex(/^[A-Za-z0-9._-]{2,40}$/), name: z.string().trim().min(1).max(100), role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]), active: z.boolean(), reset: z.boolean() }),
     async (me, i) => {

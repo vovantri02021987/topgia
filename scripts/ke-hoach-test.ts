@@ -2,7 +2,7 @@
 // Chạy: npm run test:ke-hoach. Không cần database.
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { buildBoard, cellQty, lineTotals, parsePlan, PlanError, planTotals, type PlanView } from "../src/lib/ke-hoach";
+import { buildBoard, cellQty, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
 import { zip } from "../src/lib/xlsx";
 let n = 0;
 
@@ -135,6 +135,16 @@ assert.deepEqual([b.totals.planned, b.totals.pallets, b.totals.received, b.total
 const lt = lineTotals(view);
 assert.deepEqual([lt.get(3)!.qty, lt.get(3)!.pallets, lt.get(3)!.skus[0].changed, lt.get(7)!.pallets], [1800, 22.5, true, 30], "thẻ line: line 3 có 22,5 pallet, số đỏ"); n++;
 assert.deepEqual(buildBoard(null, [], []).rows, []); n++;
+// Ca nhà máy: ca 1 07–19h, ca 2 19h–07h sáng hôm sau
+const T = (x: string) => Date.parse(x + "Z"), iso = (t: number) => new Date(t).toISOString().slice(0, 16);
+assert.deepEqual([planWindow("2026-12-16", 1), planWindow("2026-12-16", 2)].map((w) => [iso(w.start), iso(w.end)]),
+  [["2026-12-16T07:00", "2026-12-16T19:00"], ["2026-12-16T19:00", "2026-12-17T07:00"]]); n++;
+assert.deepEqual(["2026-12-16T06:59", "2026-12-16T07:00", "2026-12-16T18:59", "2026-12-16T19:00", "2026-12-17T03:00"].map((x) => currentPlanShift(T(x))),
+  [{ day: "2026-12-15", no: 2 }, { day: "2026-12-16", no: 1 }, { day: "2026-12-16", no: 1 }, { day: "2026-12-16", no: 2 }, { day: "2026-12-16", no: 2 }], "trước 7h sáng thuộc ca 2 hôm trước"); n++;
+const lt2 = { hours: [{ line: 3, hours: "9.50" }], down: [{ line: 3, min: 35 }], elapsed_min: 300, open: [] };
+assert.deepEqual([lineTime(lt2, 3), lineTime(lt2, 1)].map((t) => [t.plannedMin, t.custom, t.downMin, t.runMin]), [[570, true, 35, 265], [720, false, 0, 300]], "giờ chạy = đã qua − dừng, không vượt giờ chạy kế hoạch; mặc định cả ca 12 giờ"); n++;
+assert.equal(lineTime({ ...lt2, elapsed_min: 700 }, 3).runMin, 570, "line chạy 9,5 giờ: đã chạy không vượt 9h30"); n++;
+assert.deepEqual([hmin(265), hmin(720), hmin(5)], ["4h25", "12h00", "0h05"]); n++;
 console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất (đọc file)`);
 // Ghi file mẫu ra đĩa để thử tay trên giao diện: KH_FIXTURE_OUT=/tmp/ca2.xlsx npm run test:ke-hoach
 if (process.env.KH_FIXTURE_OUT) { (await import("node:fs")).writeFileSync(process.env.KH_FIXTURE_OUT, book(ca2Rows(), MERGE, true)); console.log("Đã ghi", process.env.KH_FIXTURE_OUT); }

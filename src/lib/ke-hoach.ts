@@ -120,7 +120,7 @@ export async function parsePlan(buf: ArrayBuffer | Uint8Array): Promise<ParsedPl
   const above = rowNos.filter((r) => r <= head).flatMap((r) => cellsOf(r).map(([, c]) => norm(c.v)));
   const ca = above.map((t) => /\bCA\s*(\d)\b/i.exec(t)).find(Boolean);
   if (!ca) throw new PlanError("NO_SHIFT", 'Không tìm thấy ô ghi ca (ví dụ "CA 2") phía trên dãy số line.');
-  if (ca[1] !== "1" && ca[1] !== "2") throw new PlanError("BAD_SHIFT", `File ghi CA ${ca[1]}; kho chỉ có ca 1 (7h-16h) và ca 2 (16h-24h).`);
+  if (ca[1] !== "1" && ca[1] !== "2") throw new PlanError("BAD_SHIFT", `File ghi CA ${ca[1]}; nhà máy chỉ có ca 1 (7h-19h) và ca 2 (19h-7h sáng hôm sau).`);
   const dm = above.map((t) => /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t)).find(Boolean);
   // Ô ngày kiểu Date của Excel lưu dạng số ngày (45000-60000 ≈ năm 2023-2064)
   const serial = rowNos.filter((r) => r <= head).flatMap((r) => cellsOf(r).map(([, c]) => c.v)).find((v): v is number => typeof v === "number" && v >= 45000 && v < 60000);
@@ -202,11 +202,42 @@ export type PlanView = {
   uploaded_by: string; uploaded_at: string; published_by: string | null; published_at: string | null;
   items: { sku: string; name: string; known: boolean; qc: number | null; total: number | null; cells: ShownCell[] }[];
 };
+export type StopReason = "MAY_HU" | "NGUYEN_LIEU" | "DIEN" | "CHAT_LUONG" | "KHAC";
+export const STOP_REASONS: Record<StopReason, string> = { MAY_HU: "Máy hư hỏng", NGUYEN_LIEU: "Thiếu nguyên liệu", DIEN: "Mất điện / khí nén", CHAT_LUONG: "Lỗi chất lượng", KHAC: "Khác" };
+export type LineStop = {
+  id: number; line: number; day: string; no: 1 | 2; reason: StopReason; note: string | null; stopped_by: string; stopped_at: string;
+  resumed_by: string | null; resumed_at: string | null; resume_note: string | null;
+};
 export type BoardData = {
-  can: { manage: boolean; report: boolean }; day: string; no: 1 | 2; starts_at: string; ends_at: string; plan: PlanView | null;
+  can: { manage: boolean; report: boolean; stop: boolean }; day: string; no: 1 | 2; starts_at: string; ends_at: string; now: string; elapsed_min: number; plan: PlanView | null;
   drafts: { id: number; version: number; uploaded_at: string }[];
   reported: { sku: string; line: number; qty: number }[]; received: { sku: string; qty: number }[];
+  hours: { line: number; hours: number | string }[]; down: { line: number; min: number }[]; stops: LineStop[]; open: LineStop[];
 };
+
+// ---------- Ca nhà máy: ca 1 07–19h, ca 2 19h–07h sáng hôm sau (khớp fn_plan_window, db/031) ----------
+const HOUR = 3600e3, SHIFT_HOURS = 12;
+const p2 = (n: number) => String(n).padStart(2, "0");
+const ymdT = (t: number) => { const d = new Date(t); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; };
+/** Mốc giờ VN (ms, coi giờ VN như UTC) bắt đầu và kết thúc ca. */
+export function planWindow(day: string, no: 1 | 2) {
+  const d0 = Date.parse(day + "T00:00:00Z");
+  return no === 1 ? { start: d0 + 7 * HOUR, end: d0 + 19 * HOUR } : { start: d0 + 19 * HOUR, end: d0 + 31 * HOUR };
+}
+/** Ca nhà máy đang chạy ở thời điểm now (giờ VN coi như UTC). Trước 7h sáng thuộc ca 2 hôm trước. */
+export function currentPlanShift(now: number): { day: string; no: 1 | 2 } {
+  const h = new Date(now).getUTCHours();
+  if (h >= 7 && h < 19) return { day: ymdT(now), no: 1 };
+  return { day: ymdT(h < 7 ? now - 24 * HOUR : now), no: 2 };
+}
+export const SHIFT_LABEL: Record<1 | 2, string> = { 1: "7h-19h", 2: "19h-7h sáng hôm sau" };
+/** Giờ chạy của line trong ca: kế hoạch (mặc định 12 giờ), đã dừng, đã chạy = thời gian đã qua − dừng (phút). */
+export function lineTime(board: Pick<BoardData, "hours" | "down" | "elapsed_min" | "open">, line: number) {
+  const h = board.hours.find((x) => x.line === line), down = board.down.find((x) => x.line === line)?.min ?? 0;
+  const planned = h ? Number(h.hours) : SHIFT_HOURS;
+  return { plannedMin: Math.round(planned * 60), custom: !!h, downMin: down, runMin: Math.min(Math.max(board.elapsed_min - down, 0), Math.round(planned * 60)), stopped: board.open.find((s) => s.line === line) ?? null };
+}
+export const hmin = (m: number) => `${Math.floor(m / 60)}h${p2(Math.round(m % 60))}`;
 export type BoardRow = {
   sku: string; name: string; known: boolean; qc: number | null; total: number | null; cells: ShownCell[];
   planned: number; reported: number; received: number; remaining: number; incoming: number; pct: number | null;

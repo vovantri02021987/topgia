@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dmy, dt, fmt, rpc } from "@/components/api";
 import { Err } from "@/components/ui";
-import { currentShift, nowVN, shiftWindow } from "@/lib/chot-ca";
-import { buildBoard, lineTotals, parsePlan, PlanError, planTotals, type BoardData, type ParsedPlan, type PlanView, type Warning } from "@/lib/ke-hoach";
+import { nowVN } from "@/lib/chot-ca";
+import { buildBoard, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, PlanError, planTotals, planWindow, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type ParsedPlan, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
 
 const f1 = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
 const pf = (n: number | null) => (n === null ? "–" : `${Math.round(n * 100)}%`);
@@ -12,7 +12,7 @@ type Saved = { id: number; version: number; warnings: Warning[] };
 type ListRow = { id: number; day: string; no: number; version: number; status: string; file: string | null; uploaded_by: string; uploaded_at: string; published_by: string | null; published_at: string | null; qty: number; changed: number };
 const STATUS: Record<string, string> = { DRAFT: "Bản nháp", PUBLISHED: "Đang dùng", SUPERSEDED: "Đã thay" };
 
-/** Bảng của ca, tự tải lại mỗi 30 giây khi màn hình đang mở; báo khi kế hoạch đổi phiên bản. */
+/** Bảng của ca, tự tải lại mỗi 15 giây khi màn hình đang mở; báo khi kế hoạch đổi phiên bản. */
 function useBoard(day: string, no: 1 | 2) {
   const [data, setData] = useState<BoardData>(), [error, setError] = useState(""), [changed, setChanged] = useState<string>("");
   const last = useRef<{ key: string; version: number | null } | null>(null), want = useRef("");
@@ -29,7 +29,7 @@ function useBoard(day: string, no: 1 | 2) {
   }, [day, no]);
   useEffect(() => {
     load();
-    const t = setInterval(() => { if (!document.hidden) load(); }, 30000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 15000);
     const vis = () => { if (!document.hidden) load(); };
     document.addEventListener("visibilitychange", vis);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
@@ -52,7 +52,7 @@ function PlanTable({ plan, board }: { plan: PlanView; board?: BoardData }) {
       <td className="num"><b>{fmt(r.planned)}</b></td><td className="num">{f1(r.pallets)}</td>
       {board && <><td className="num">{fmt(r.reported)}</td><td className="num">{fmt(r.received)}</td><td className={"num " + tone(r.pct)}>{pf(r.pct)}</td><td className="num"><b>{f1(r.palletsRemaining)}</b></td></>}
     </tr>)}</tbody>
-    <tfoot><tr><th colSpan={3}>Tổng ca</th>{lines.map((l) => <th key={l.no} className="num">{fmt(lineSum(l.no))}</th>)}<th className="num">{fmt(b.totals.planned)}</th><th className="num">{f1(b.totals.pallets)}</th>
+    <tfoot>{board && <tr className="kh-time"><th colSpan={3}>Giờ chạy (đã chạy / kế hoạch)</th>{lines.map((l) => { const t = lineTime(board, l.no); return <th key={l.no} className={"num" + (t.stopped ? " kh-stopcell" : "")} title={`Dừng ${t.downMin} phút trong ca`}>{t.stopped ? "DỪNG" : hmin(t.runMin)}<br /><small>/ {hmin(t.plannedMin)}{t.downMin ? ` · dừng ${t.downMin}p` : ""}</small></th>; })}<th colSpan={board ? 6 : 2} /></tr>}<tr><th colSpan={3}>Tổng ca</th>{lines.map((l) => <th key={l.no} className="num">{fmt(lineSum(l.no))}</th>)}<th className="num">{fmt(b.totals.planned)}</th><th className="num">{f1(b.totals.pallets)}</th>
       {board && <><th className="num">{fmt(b.totals.reported)}</th><th className="num">{fmt(b.totals.received)}</th><th className="num">{pf(b.totals.planned ? b.totals.received / b.totals.planned : null)}</th><th className="num">{f1(b.totals.palletsRemaining)}</th></>}</tr></tfoot>
   </table>
     {plan.items.some((i) => !i.cells.length) && <p className="m">Ẩn {plan.items.filter((i) => !i.cells.length).length} mã có trong file nhưng không chạy line nào ở ca này.</p>}
@@ -108,8 +108,8 @@ function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublis
   useEffect(() => { setClock(nowVN()); const x = setInterval(() => setClock(nowVN()), 30000); return () => clearInterval(x); }, []);
   const warns = useMemo(() => {
     if (!saved || !draft) return [];
-    const late = clock >= shiftWindow(draft.day, draft.no, false).start && !saved.warnings.some((w) => w.code === "LATE_UPLOAD");
-    return late ? [...saved.warnings, { key: "LATE_UPLOAD::", code: "LATE_UPLOAD" as const, message: `Đã qua giờ vào ca ${draft.no} (${draft.no === 1 ? "7h" : "16h"}). Kho có thể đã bắt đầu nhận hàng theo bản trước.` }] : saved.warnings;
+    const late = clock >= planWindow(draft.day, draft.no).start && !saved.warnings.some((w) => w.code === "LATE_UPLOAD");
+    return late ? [...saved.warnings, { key: "LATE_UPLOAD::", code: "LATE_UPLOAD" as const, message: `Đã qua giờ vào ca ${draft.no} (${draft.no === 1 ? "7h" : "19h"}). Kho có thể đã bắt đầu nhận hàng theo bản trước.` }] : saved.warnings;
   }, [saved, draft, clock]);
   const allAck = !!saved && warns.every((w) => ack.has(w.key));
   return (<section className="card cc"><h2>Tải kế hoạch ca</h2>
@@ -178,8 +178,9 @@ function Report({ board, onDone, collapsed = false }: { board: BoardData; onDone
 /** Thẻ từng line cho điện thoại: thùng, pallet, các mã chạy line, số đỏ là số điều chỉnh. */
 function LineCards({ plan, board }: { plan: PlanView; board: BoardData }) {
   const m = lineTotals(plan);
-  return (<div className="g">{plan.lines.map((l) => { const x = m.get(l.no)!; return (<section key={l.no} className={"card kh-line" + (l.flagged ? " kh-flagcard" : "")}>
+  return (<div className="g">{plan.lines.map((l) => { const x = m.get(l.no)!; return (<section key={l.no} className={"card kh-line" + (l.flagged ? " kh-flagcard" : "") + (board.open.some((s) => s.line === l.no) ? " kh-stopcard" : "")}>
     <h3 style={{ margin: "0 0 6px" }}>Line {l.no} {l.label && <span className="cc-pill">{l.label}</span>} <span className="m" style={{ float: "right" }}>{x.qty ? `${fmt(x.qty)} thùng · ${f1(x.pallets)} pallet` : ""}</span></h3>
+    {x.qty > 0 && (() => { const t = lineTime(board, l.no); return <p className={"m" + (t.stopped ? " kh-red" : "")}>{t.stopped ? `ĐANG DỪNG từ ${dt(t.stopped.stopped_at)} · ` : ""}Đã chạy {hmin(t.runMin)} / {hmin(t.plannedMin)}{t.downMin ? ` · dừng ${t.downMin} phút` : ""}</p>; })()}
     {!x.qty ? <p className="m">Không chạy ca này.</p> : <ul className="kh-skus">{x.skus.map((s) => { const rep = board.reported.find((r) => r.sku === s.sku && r.line === l.no)?.qty; return <li key={s.sku}>
       <span>{s.name}<br /><small className="m">{s.sku}</small></span><span className={"num" + (s.changed ? " kh-red" : "")}>{fmt(s.qty)}<br /><small className="m">{s.pallets === null ? "thiếu QC" : `${f1(s.pallets)} pl`}{rep ? ` · ra ${fmt(rep)}` : ""}</small></span></li>; })}</ul>}
   </section>); })}</div>);
@@ -192,30 +193,138 @@ function SkuProgress({ plan, board }: { plan: PlanView; board: BoardData }) {
     {b.extra.length > 0 && <p className="m">Ngoài kế hoạch: {b.extra.map((x) => `${x.sku} (ra ${fmt(x.reported)}, nhận ${fmt(x.received)})`).join("; ")}</p>}</section>);
 }
 
+const lineLabel = (board: BoardData, line: number) => board.plan?.lines.find((l) => l.no === line)?.label ?? null;
+const sinceMin = (iso: string, until?: string | null) => Math.max(0, Math.floor(((until ? Date.parse(until) : Date.now()) - Date.parse(iso)) / 60000));
+
+/** Chuông + rung khi có line mới dừng (trình duyệt có thể chặn âm thanh nếu chưa chạm vào trang). */
+function beep() {
+  try {
+    navigator.vibrate?.([500, 200, 500, 200, 500]);
+    const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "square"; o.frequency.value = 880; g.gain.value = 0.15; o.connect(g).connect(ctx.destination);
+    o.start(); o.frequency.setValueAtTime(660, ctx.currentTime + 0.4); o.frequency.setValueAtTime(880, ctx.currentTime + 0.8); o.stop(ctx.currentTime + 1.2);
+    setTimeout(() => ctx.close(), 1500);
+  } catch { /* không có âm thanh thì vẫn còn báo động trên màn hình */ }
+}
+
+/** Báo động các line đang dừng (mọi ca), kèm nút Chạy lại. */
+function StopAlarm({ board, onDone }: { board: BoardData; onDone: () => void }) {
+  const seen = useRef<Set<number> | null>(null), [, tick] = useState(0);
+  const [resume, setResume] = useState<number | null>(null), [note, setNote] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (seen.current && board.open.some((s) => !seen.current!.has(s.id))) beep();
+    seen.current = new Set(board.open.map((s) => s.id));
+  }, [board.open]);
+  useEffect(() => {
+    if (!board.open.length) return;
+    const t = setInterval(() => tick((x) => x + 1), 30000), title = document.title;
+    document.title = `⛔ DỪNG CHUYỀN (${board.open.length}) · ${title.replace(/^⛔[^·]*· /, "")}`;
+    return () => { clearInterval(t); document.title = title.replace(/^⛔[^·]*· /, ""); };
+  }, [board.open]);
+  if (!board.open.length) return null;
+  async function go(s: LineStop) {
+    if (busy) return;
+    setBusy(true); setErr("");
+    try { await rpc("line.resume", { id: s.id, note }); setResume(null); setNote(""); onDone(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  return (<section className="kh-alarm" role="alert">
+    {board.open.map((s) => { const lb = lineLabel(board, s.line); return <div key={s.id} className="kh-alarm-row">
+      <div><b>⛔ DỪNG CHUYỀN · Line {s.line}{lb ? ` ${lb}` : ""}</b> · {STOP_REASONS[s.reason]}{s.note ? `: ${s.note}` : ""}<br />
+        <small>Dừng lúc {dt(s.stopped_at)} ({hmin(sinceMin(s.stopped_at))}) · {s.stopped_by} báo{s.day !== board.day || s.no !== board.no ? ` · ca ${s.no} ngày ${dmy(s.day)}` : ""}</small></div>
+      {board.can.stop && (resume === s.id
+        ? <div className="kh-alarm-act"><input placeholder="Đã khắc phục gì (không bắt buộc)" aria-label="Ghi chú chạy lại" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn cc-go" disabled={busy} onClick={() => go(s)}>Xác nhận chạy lại</button><button className="btn alt" onClick={() => setResume(null)}>Thôi</button></div>
+        : <button className="btn kh-resume" onClick={() => { setResume(s.id); setNote(""); }}>Chạy lại line {s.line}</button>)}
+    </div>; })}
+    <Err e={err} />
+  </section>);
+}
+
+/** Nút Dừng chuyền: chọn line, lý do, ghi chú, báo ngay cho mọi màn hình đang mở. */
+function StopLine({ board, onDone }: { board: BoardData; onDone: () => void }) {
+  const plan = board.plan;
+  const lines = plan ? plan.lines.filter((l) => plan.items.some((i) => i.cells.some((c) => c.line === l.no))).map((l) => ({ no: l.no, label: l.label }))
+    : Array.from({ length: 15 }, (_, i) => ({ no: i + 1, label: null as string | null }));
+  const [line, setLine] = useState(0), [reason, setReason] = useState<StopReason | "">(""), [note, setNote] = useState(""), [err, setErr] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), req = useRef("");
+  const stopped = new Set(board.open.map((s) => s.line));
+  async function send() {
+    if (!line || !reason || busy) { setErr("Chọn line và lý do dừng."); return; }
+    if (reason === "KHAC" && !note.trim()) { setErr("Lý do Khác thì ghi rõ."); return; }
+    setBusy(true); setErr(""); setMsg(""); req.current ||= crypto.randomUUID();
+    try {
+      await rpc("line.stop", { line, reason, note, requestId: req.current });
+      setMsg(`Đã báo dừng line ${line}. Mọi màn hình Kế hoạch ca sẽ hiện báo động. Khi máy chạy lại, bấm "Chạy lại line ${line}".`);
+      setLine(0); setReason(""); setNote(""); req.current = ""; onDone();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  return (<details className="card kh-stop"><summary><span className="btn kh-stopbtn">⛔ Dừng chuyền</span> <span className="m">báo động khi máy hư hỏng hoặc line phải dừng</span></summary>
+    <p className="m">Chọn line</p>
+    <div className="chips">{lines.map((l) => <button key={l.no} type="button" disabled={stopped.has(l.no)} className={"btn " + (line === l.no ? "kh-stopbtn" : "alt")} onClick={() => { setLine(l.no); req.current = ""; }}>L{l.no}{l.label ? ` ${l.label}` : ""}{stopped.has(l.no) ? " (đang dừng)" : ""}</button>)}</div>
+    <p className="m">Lý do</p>
+    <div className="chips">{(Object.keys(STOP_REASONS) as StopReason[]).map((r) => <button key={r} type="button" className={"btn " + (reason === r ? "kh-stopbtn" : "alt")} onClick={() => { setReason(r); req.current = ""; }}>{STOP_REASONS[r]}</button>)}</div>
+    <input placeholder={reason === "KHAC" ? "Ghi rõ lý do (bắt buộc)" : "Ghi chú: máy nào, hư gì (không bắt buộc)"} aria-label="Ghi chú dừng chuyền" maxLength={300} value={note} onChange={(e) => { setNote(e.target.value); req.current = ""; }} />
+    <button className="btn kh-stopbtn kh-big" disabled={busy || !line || !reason} onClick={send}>{line ? `Báo dừng line ${line}` : "Chọn line để báo dừng"}</button>
+    <Err e={err} />{msg && <p className="msg ok" role="status">{msg}</p>}
+  </details>);
+}
+
+/** Giờ chạy từng line trong ca (kế hoạch sửa được) và lịch sử dừng chuyền của ca. */
+function LineTimes({ plan, board, onDone }: { plan: PlanView; board: BoardData; onDone: () => void }) {
+  const lines = plan.lines.filter((l) => plan.items.some((i) => i.cells.some((c) => c.line === l.no)));
+  const [edit, setEdit] = useState<Record<number, string>>({}), [err, setErr] = useState("");
+  async function save(line: number) {
+    const v = (edit[line] ?? "").trim().replace(",", "."), hours = v === "" ? null : Number(v);
+    if (hours !== null && (!Number.isFinite(hours) || hours < 0 || hours > 12)) { setErr("Giờ chạy từ 0 đến 12 (bỏ trống = cả ca 12 giờ)."); return; }
+    setErr("");
+    try { await rpc("line.hours", { day: board.day, no: board.no, line, hours }); setEdit((e) => { const n = { ...e }; delete n[line]; return n; }); onDone(); }
+    catch (e) { setErr((e as Error).message); }
+  }
+  return (<section className="card"><h2>Giờ chạy line · ca {board.no} ({SHIFT_LABEL[board.no]})</h2>
+    <div className="sc"><table><thead><tr><th>Line</th><th>Nhóm</th><th className="num">Giờ chạy kế hoạch</th><th className="num">Đã chạy</th><th className="num">Đã dừng</th><th>Trạng thái</th></tr></thead>
+      <tbody>{lines.map((l) => { const t = lineTime(board, l.no); return <tr key={l.no} className={t.stopped ? "kh-stoprow" : ""}>
+        <td>L{l.no}</td><td>{l.label}</td>
+        <td className="num">{board.can.manage ? (edit[l.no] !== undefined
+          ? <span className="row" style={{ justifyContent: "flex-end" }}><input style={{ width: 70 }} inputMode="decimal" aria-label={`Giờ chạy line ${l.no}`} value={edit[l.no]} onChange={(e) => setEdit({ ...edit, [l.no]: e.target.value })} /><button className="btn" onClick={() => save(l.no)}>Lưu</button></span>
+          : <button type="button" className="btn alt" title="Sửa giờ chạy kế hoạch" onClick={() => setEdit({ ...edit, [l.no]: t.custom ? String(t.plannedMin / 60) : "" })}>{hmin(t.plannedMin)}{t.custom ? "" : " (cả ca)"}</button>)
+          : <>{hmin(t.plannedMin)}{t.custom ? "" : " (cả ca)"}</>}</td>
+        <td className="num">{hmin(t.runMin)}</td><td className="num">{t.downMin ? `${t.downMin} phút` : "-"}</td>
+        <td>{t.stopped ? <b className="kh-red">Đang dừng · {STOP_REASONS[t.stopped.reason]}</b> : board.elapsed_min > 0 ? "Đang chạy" : "Chưa vào ca"}</td></tr>; })}</tbody></table></div>
+    <Err e={err} />
+    {board.stops.length > 0 && <><h3>Dừng chuyền trong ca ({board.stops.length} lần)</h3><div className="sc"><table><thead><tr><th>Line</th><th>Lý do</th><th>Dừng lúc</th><th>Chạy lại</th><th className="num">Thời gian</th><th>Người báo</th><th>Khắc phục</th></tr></thead>
+      <tbody>{board.stops.map((s) => <tr key={s.id} className={s.resumed_at ? "" : "kh-stoprow"}><td>L{s.line}</td><td>{STOP_REASONS[s.reason]}{s.note ? `: ${s.note}` : ""}</td><td>{dt(s.stopped_at)}</td>
+        <td>{s.resumed_at ? `${dt(s.resumed_at)} · ${s.resumed_by}` : <b className="kh-red">chưa chạy lại</b>}</td><td className="num">{hmin(sinceMin(s.stopped_at, s.resumed_at))}</td><td>{s.stopped_by}</td><td>{s.resume_note}</td></tr>)}</tbody></table></div></>}
+  </section>);
+}
+
 /** Kế hoạch sản xuất theo ca. Văn phòng: bảng đầy đủ, tải file, phát hành, lịch sử. Điện thoại: thẻ line, nhận hàng theo mã, báo sản lượng. */
 export function KeHoach({ mobile = false }: { mobile?: boolean }) {
   const [day, setDay] = useState(""), [no, setNo] = useState<1 | 2>(1);
-  useEffect(() => { const c = currentShift(nowVN(), false); setDay(c.day); setNo(c.no); }, []);
+  useEffect(() => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); }, []);
   const { data, error, reload, changed, clearChanged } = useBoard(day, no);
   const plan = data && data.day === day && data.no === no ? data.plan : null;
-  const now = () => { const c = currentShift(nowVN(), false); setDay(c.day); setNo(c.no); };
+  const now = () => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); };
   return (<div className={"cc kh" + (mobile ? " kh-m" : "")}>
     {!mobile && <h1>Kế hoạch sản xuất theo ca</h1>}
     <div className="row cc-pick">
       <label>Ngày <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
-      <label>Ca <select value={no} onChange={(e) => setNo(Number(e.target.value) as 1 | 2)}><option value={1}>Ca 1 (7h-16h)</option><option value={2}>Ca 2 (16h-24h)</option></select></label>
+      <label>Ca <select value={no} onChange={(e) => setNo(Number(e.target.value) as 1 | 2)}><option value={1}>Ca 1 (7h-19h)</option><option value={2}>Ca 2 (19h-7h)</option></select></label>
       <button type="button" className="btn alt" onClick={now}>Ca hiện tại</button><button type="button" className="btn alt" onClick={reload}>Tải lại</button>
     </div>
+    {data && <StopAlarm board={data} onDone={reload} />}
     {changed && <p className="msg problem kh-banner" role="status">{changed} <button type="button" className="btn alt" onClick={clearChanged}>Đã xem</button></p>}
     <Err e={error} />
     {data && !mobile && data.can.manage && <Upload drafts={data.day === day && data.no === no ? data.drafts : []} onPublished={(d, n) => { if (d === day && n === no) reload(); else { setDay(d); setNo(n); } }} />}
     {data && !plan && <p className="card m">Ca {no} ngày {dmy(day)} chưa có kế hoạch phát hành.{data.received.length ? ` Kho đã nhận ${fmt(data.received.reduce((s, r) => s + r.qty, 0))} thùng hàng nhà máy trong ca.` : ""}</p>}
     {data && plan && <>
-      <p className="m">Phiên bản {plan.version} · phát hành {plan.published_by} lúc {dt(plan.published_at!)} · {plan.file} · tự cập nhật mỗi 30 giây. Đã nhận = phiếu cất hàng nhà máy từ {no === 1 ? "7h đến 16h" : "16h đến 24h"} (mọi kho).</p>
+      <p className="m">Phiên bản {plan.version} · phát hành {plan.published_by} lúc {dt(plan.published_at!)} · {plan.file} · tự cập nhật mỗi 15 giây. Đã nhận = phiếu cất hàng nhà máy trong ca {no} ({SHIFT_LABEL[no]}, mọi kho).</p>
       <Kpis plan={plan} board={data} />
+      {data.can.stop && <StopLine board={data} onDone={reload} />}
       {mobile ? <>{data.can.report && <Report board={data} onDone={reload} collapsed />}<LineCards plan={plan} board={data} /><SkuProgress plan={plan} board={data} /></>
-        : <><section className="card"><PlanTable plan={plan} board={data} /></section>{data.can.report && <Report board={data} onDone={reload} />}</>}
+        : <><section className="card"><PlanTable plan={plan} board={data} /></section><LineTimes plan={plan} board={data} onDone={reload} />{data.can.report && <Report board={data} onDone={reload} />}</>}
     </>}
+    {data && !plan && data.can.stop && <StopLine board={data} onDone={reload} />}
     {!mobile && day && <Versions day={day} />}
   </div>);
 }
