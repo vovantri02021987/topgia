@@ -57,7 +57,7 @@ try {
   assert.deepEqual([pub1.version, pub1.changed], [p1.version, 1], "bản đầu: chỉ ô chữ đỏ là thay đổi"); n++;
   await fails("fn_plan_publish", [planner, p1.id, j(keys(p1))], /không còn là bản nháp/);
   const b1 = await call("fn_plan_board", [staff, today, 2]);
-  assert.deepEqual([b1.plan.version, b1.plan.items.length, b1.plan.items[0].cells.map((x: Cell) => x.qty), b1.can], [p1.version, 2, [400, 1800], { manage: false, report: false }]); n++;
+  assert.deepEqual([b1.plan.version, b1.plan.items.length, b1.plan.items[0].cells.map((x: Cell) => x.qty), b1.can], [p1.version, 2, [400, 1800], { manage: false, report: false, stop: true }]); n++;
   assert.equal((await call("fn_plan_board", [staff, tmr, 1])).plan, null, "ca chưa phát hành: không có bảng"); n++;
   await fails("fn_plan_board", [staff, today, 3], /Ca phải/);
   assert.equal((await call("fn_plan_get", [qc, s2.id])).status, "DRAFT", "xem trước được bản nháp"); n++;
@@ -91,19 +91,58 @@ try {
   await c.query("savepoint s");
   await assert.rejects(q("delete from production_outputs"), /không được sửa/); await c.query("rollback to savepoint s"); n++;
 
-  // Đã nhận: phiếu cất hàng nhà máy trong khung ca 2 (16:00-24:00 giờ VN), cộng mọi kho
+  // Đã nhận: phiếu cất hàng nhà máy trong khung ca 2 (19:00 hôm nay đến 07:00 sáng mai giờ VN), cộng mọi kho
   const recv = (sku: string, qty: number, at: string, source = "FACTORY", wh = "8000") => q(
     `insert into stock_ops(doc_no, kind, wh, to_bin, sku_code, lot_code, exp_date, qty, source, request_id, actor_id, at)
      values ($1,'RECEIVE',$2,'X',$3,'L1','2030-01-01',$4,$5,$6,$7,($8::timestamp at time zone 'Asia/Ho_Chi_Minh'))`, ["T-" + randomUUID(), wh, sku, qty, source, randomUUID(), admin, at]);
-  await recv("ZZ-PLAN-1", 200, `${today} 16:00:00`);
-  await recv("ZZ-PLAN-1", 100, `${today} 23:59:00`, "FACTORY", "6000");
-  await recv("ZZ-PLAN-1", 7, `${today} 15:59:00`);
-  await recv("ZZ-PLAN-1", 9, `${tmr} 00:00:00`);
-  await recv("ZZ-PLAN-1", 11, `${today} 17:00:00`, "OEM");
+  await recv("ZZ-PLAN-1", 200, `${today} 19:00:00`);
+  await recv("ZZ-PLAN-1", 100, `${tmr} 06:59:00`, "FACTORY", "6000");
+  await recv("ZZ-PLAN-1", 7, `${today} 18:59:00`);
+  await recv("ZZ-PLAN-1", 9, `${tmr} 07:00:00`);
+  await recv("ZZ-PLAN-1", 11, `${today} 20:00:00`, "OEM");
   const b3 = await call("fn_plan_board", [lead, today, 2]);
   assert.deepEqual(b3.received, [{ sku: "ZZ-PLAN-1", qty: 300 }], "chỉ tính hàng nhà máy cất trong khung ca, cộng mọi kho"); n++;
   assert.deepEqual(b3.reported, [{ sku: "ZZ-PLAN-1", line: 3, qty: 400 }, { sku: "ZZ-PLAN-2", line: 1, qty: 150 }], "số báo vẫn giữ cho mã đã bị bỏ khỏi kế hoạch"); n++;
-  assert.deepEqual(b3.can, { manage: false, report: true }); n++;
+  assert.deepEqual(b3.can, { manage: false, report: true, stop: true }); n++;
+  // Khung ca nhà máy
+  assert.deepEqual((await q(`select to_char(starts_at,'DD HH24') a, to_char(ends_at,'DD HH24') b from fn_plan_window('2026-12-16', 1)
+    union all select to_char(starts_at,'DD HH24'), to_char(ends_at,'DD HH24') from fn_plan_window('2026-12-16', 2)`)).map((r) => [r.a, r.b]),
+    [["16 07", "16 19"], ["16 19", "17 07"]], "ca 1 07–19h, ca 2 19h–07h sáng hôm sau"); n++;
+  const [pc] = await q("select plan_day::text d, shift_no s, extract(hour from now() at time zone 'Asia/Ho_Chi_Minh')::int h from fn_plan_current()");
+  assert.deepEqual([pc.d, pc.s], [pc.h < 7 ? yest : today, pc.h >= 7 && pc.h < 19 ? 1 : 2], "ca hiện tại: trước 7h thuộc ca 2 hôm trước"); n++;
+
+  // Dừng chuyền
+  await fails("fn_line_stop", [staff, 3, "KHAC", "", randomUUID()], /ghi rõ/);
+  await fails("fn_line_stop", [staff, 3, "XYZ", null, randomUUID()], /lý do/);
+  const sid = randomUUID();
+  const st = await call("fn_line_stop", [staff, 3, "MAY_HU", "Kẹt dao cắt", sid]);
+  assert.equal((await call("fn_line_stop", [staff, 3, "MAY_HU", "Kẹt dao cắt", sid])).repeat, true, "bấm hai lần không ghi hai lần"); n++;
+  await fails("fn_line_stop", [lead, 3, "DIEN", null, randomUUID()], /đang dừng/);
+  await fails("fn_line_stop", [lead, 3, "DIEN", null, sid], /đã được dùng/);
+  const [{ d: cd, s: cs }] = await q("select plan_day::text d, shift_no s from fn_plan_current()");
+  // Đẩy giờ dừng về 40 phút trước (giả lập), phải tắt kiểm tra sửa
+  await q("alter table line_stops disable trigger t_line_stops_guard"); await q("update line_stops set stopped_at = now() - interval '40 minutes' where id=$1", [st.id]); await q("alter table line_stops enable trigger t_line_stops_guard");
+  const bs = await call("fn_plan_board", [staff, cd, cs]);
+  assert.deepEqual([bs.open.map((x: { line: number; reason: string }) => [x.line, x.reason]), bs.stops.length], [[[3, "MAY_HU"]], 1], "line đang dừng hiện trong báo động và danh sách dừng của ca"); n++;
+  const down = bs.down.find((x: { line: number }) => x.line === 3)?.min ?? 0;
+  assert.ok(down >= Math.min(39, bs.elapsed_min - 1) && down <= 41, `phút dừng tính trong ca (${down}, đã qua ${bs.elapsed_min})`); n++;
+  const other = await call("fn_plan_board", [staff, cs === 1 ? yest : tmr, 1]);
+  assert.deepEqual([other.open.length, other.stops.length], [1, 0], "báo động line đang dừng hiện ở mọi ca, lịch sử dừng chỉ trong ca"); n++;
+  const rs = await call("fn_line_resume", [lead, st.id, "Đã thay dao"]);
+  assert.ok(rs.minutes >= 39 && rs.repeat === false); n++;
+  assert.equal((await call("fn_line_resume", [lead, st.id, null])).repeat, true); n++;
+  await c.query("savepoint s"); await assert.rejects(q("update line_stops set note='x' where id=$1", [st.id]), /không được sửa/); await c.query("rollback to savepoint s"); n++;
+  await c.query("savepoint s"); await assert.rejects(q("delete from line_stops"), /không được xóa/); await c.query("rollback to savepoint s"); n++;
+  assert.equal((await call("fn_plan_board", [staff, cd, cs])).open.length, 0, "chạy lại thì hết báo động"); n++;
+  await call("fn_line_stop", [lead, 3, "NGUYEN_LIEU", null, randomUUID()]); n++; // chạy lại rồi thì báo dừng mới được
+
+  // Giờ chạy kế hoạch của line
+  await fails("fn_line_hours", [lead, today, 2, 3, 8], /không có quyền/);
+  await fails("fn_line_hours", [planner, today, 2, 3, 13], /0 đến 12/);
+  await call("fn_line_hours", [planner, today, 2, 3, 8]); await call("fn_line_hours", [planner, today, 2, 3, 9.5]); await call("fn_line_hours", [planner, today, 2, 1, 6]);
+  await call("fn_line_hours", [planner, today, 2, 1, null]);
+  assert.deepEqual((await call("fn_plan_board", [staff, today, 2])).hours.map((x: { line: number; hours: number }) => [x.line, Number(x.hours)]), [[3, 9.5]], "sửa được, bỏ trống thì về cả ca"); n++;
+
   const au = await call("fn_audit_list", [admin, 1, planner, null, null, null]);
   assert.ok(au.rows.some((r: { action: string }) => r.action === "PLAN_PUBLISH") && au.rows.some((r: { action: string }) => r.action === "PLAN_UPLOAD"), "ghi nhật ký"); n++;
   console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất`);
