@@ -235,7 +235,7 @@ with sync_playwright() as pw:
     assert cap(keeper, "Kho SG 2", "PL")[0] >= 1
     # cất hàng mới nhập trên điện thoại
     staff.goto(BASE + "/mobile/receive"); staff.select_option("[aria-label='Kho']", "8000")
-    expect(staff.locator(".tabs a")).to_have_count(6)
+    expect(staff.locator(".tabs a")).to_have_count(7); expect(staff.locator(".tabs a").last).to_have_text("Kế hoạch ca")
     staff.screenshot(path=f"{SHOTS}/cat-1-chon-hang.png", full_page=True)
     staff.fill("#skuname", "KHONG-CO"); staff.press("#skuname", "Enter"); expect(staff.locator("p[role=alert]")).to_contain_text("Không có hàng nào")
     staff.fill("#skuname", "khau trang 4d")

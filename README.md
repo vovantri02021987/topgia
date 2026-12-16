@@ -86,3 +86,13 @@ Không commit `.env`, `.dev.vars`, chuỗi kết nối hay mật khẩu.
 ## Giao diện Sáng/Tối (05/12/2026)
 
 Nút Sáng/Tối ở góc trên bên phải mọi màn hình (đăng nhập, văn phòng, PDA). Chưa bấm thì theo cài đặt của máy; đã bấm thì nhớ trên trình duyệt/thiết bị đó. Bản in (tem ô, phiếu) luôn dùng bảng màu sáng.
+
+## Kế hoạch sản xuất theo ca (15/12/2026)
+- Văn phòng `/office/ke-hoach` (nhóm Vận hành → Kế hoạch SX), điện thoại `/mobile/ke-hoach` (thẻ "Kế hoạch ca").
+- Nhân viên kế hoạch chọn file Excel kế hoạch của ca (mẫu bảng CA 2 ngày 15/12). File đọc ngay trên trình duyệt (`src/lib/ke-hoach.ts`), không gửi lên máy chủ: ngày dd/mm/yyyy và ô "CA 1/CA 2" ở dòng tiêu đề, dãy số line 1..n, cột QC PALLET, cột Tổng (chỉ lưu để đối chiếu), dòng nhãn line dưới cùng. Chữ đỏ = điều chỉnh, tiêu đề line nền vàng = line lưu ý. Ô "-" hoặc trống = 0.
+- Lưu bản nháp → app cảnh báo (thiếu QC pallet, pallet lẻ, mã chưa có trong danh mục, ca đã có bản phát hành, tải lên sau giờ vào ca, mã lặp, ô không phải số) → người tải tích xác nhận từng cảnh báo → Phát hành. Mỗi ngày/ca chỉ một bản đang dùng; bản mới thay bản cũ, ô đổi số hoặc chữ đỏ hiện đỏ trên màn hình kho.
+- Kho thấy theo ca: kế hoạch (thùng, pallet = thùng / QC pallet), line đã báo ra, kho đã nhận, % nhận, pallet còn phải nhận; tự cập nhật mỗi 30 giây và báo khi kế hoạch đổi phiên bản.
+- "Đã nhận" không nhập lại: cộng phiếu cất hàng nguồn Nhà máy có giờ cất trong khung ca (ca 1 7h-16h, ca 2 16h-24h), mọi kho, theo mã hàng.
+- Line báo "đã ra" là tùy chọn (Quản trị, Thủ kho, Tổ trưởng, Kế hoạch); báo nhầm thì trừ bớt kèm lý do, không sửa xóa bản ghi cũ.
+- Vai trò mới "Kế hoạch sản xuất" (PLAN): tải lên, phát hành, báo sản lượng, xem mã hàng. Nhân viên data cũng tải lên, phát hành được. Mọi vai trò xem được.
+- Database `db/030_ke_hoach_san_xuat.sql`. Kiểm thử: `npm run test:ke-hoach` (đọc file, không cần DB), `npm run db:test:ke-hoach` (nghiệp vụ, ROLLBACK).

@@ -22,6 +22,8 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:test
       - run: npm run test:chot-ca
+      - run: npm run db:test:ke-hoach
+      - run: npm run test:ke-hoach
       - run: npm run typecheck
       - run: npm run build
       - run: pip install playwright openpyxl && python3 -m playwright install --with-deps chromium

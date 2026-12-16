@@ -11,6 +11,7 @@ const day = z.iso.date();
 /** Số lô không bắt buộc: "" = không ghi lô. */
 const lot = z.string().trim().max(40).default("");
 const wh = z.enum(WH_CODES);
+const shiftNo = z.union([z.literal(1), z.literal(2)]);
 function act<S extends z.ZodType>(schema: S, run: (me: number, input: z.infer<S>) => Promise<unknown>) { return { schema, run: (me: number, i: unknown) => run(me, i as z.infer<S>) }; }
 
 export const actions: Record<string, ReturnType<typeof act>> = {
@@ -74,6 +75,19 @@ export const actions: Record<string, ReturnType<typeof act>> = {
     note: z.string().max(1000).default(""), file_name: z.string().max(200).default(""), file_rows: count, file_orders: count,
     data_until: z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/),
   }) }), (me, i) => call("fn_shift_close", [me, i.wh, JSON.stringify(i.data), i.requestId])),
+  "plan.board": act(z.object({ day, no: shiftNo }), (me, i) => call("fn_plan_board", [me, i.day, i.no])),
+  "plan.get": act(z.object({ id: z.number().int().positive() }), (me, i) => call("fn_plan_get", [me, i.id])),
+  "plan.list": act(z.object({ from: day, to: day }), (me, i) => call("fn_plan_list", [me, i.from, i.to])),
+  "plan.save": act(z.object({ file: z.string().max(200).default(""), plan: z.object({
+    day, no: shiftNo,
+    lines: z.array(z.object({ no: z.number().int().min(1).max(99), label: z.string().max(40).nullable(), flagged: z.boolean() })).max(99),
+    items: z.array(z.object({ sku: z.string().trim().min(1).max(40), name: z.string().max(200), qc: z.number().int().min(1).max(100000).nullable(), total: z.number().min(0).max(1e8).nullable(),
+      cells: z.array(z.object({ line: z.number().int().min(1).max(99), qty: z.number().int().min(1).max(10_000_000), red: z.boolean() })).max(99) })).min(1).max(500),
+    warnings: z.array(z.object({ key: z.string().max(120), code: z.string().max(40), message: z.string().max(300) })).max(300),
+  }) }), (me, i) => call("fn_plan_save", [me, JSON.stringify(i.plan), i.file])),
+  "plan.publish": act(z.object({ id: z.number().int().positive(), ack: z.array(z.string().max(120)).max(400) }), (me, i) => call("fn_plan_publish", [me, i.id, JSON.stringify(i.ack)])),
+  "output.report": act(z.object({ day, no: shiftNo, sku: code, line: z.number().int().min(1).max(99), qty: z.number().int().min(-1_000_000).max(1_000_000).refine((v) => v !== 0),
+    note: z.string().trim().max(300).default(""), requestId: z.uuid() }), (me, i) => call("fn_output_report", [me, i.day, i.no, i.sku, i.line, i.qty, i.note, i.requestId])),
   "user.list": act(z.object({}), (me) => call("fn_user_list", [me])),
   "user.save": act(z.object({ emp: z.string().trim().regex(/^[A-Za-z0-9._-]{2,40}$/), name: z.string().trim().min(1).max(100), role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]), active: z.boolean(), reset: z.boolean() }),
     async (me, i) => {
