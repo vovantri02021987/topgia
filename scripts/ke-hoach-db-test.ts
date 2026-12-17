@@ -143,6 +143,15 @@ try {
   await call("fn_line_hours", [planner, today, 2, 1, null]);
   assert.deepEqual((await call("fn_plan_board", [staff, today, 2])).hours.map((x: { line: number; hours: number }) => [x.line, Number(x.hours)]), [[3, 9.5]], "sửa được, bỏ trống thì về cả ca"); n++;
 
+  // QC trống / 1 trong file: lấy QC pallet trong danh mục
+  await call("fn_sku_import", [admin, j([{ code: "ZZ-PLAN-Q", name: "Cappy", cases_per_pallet: 30 }])]);
+  const sq = await call("fn_plan_save", [planner, plan(tmr, 2, [{ sku: "ZZ-PLAN-Q", qc: null, cells: [{ line: 1, qty: 700 }, { line: 3, qty: 600 }] }, { sku: "ZZ-PLAN-2", qc: null, cells: [{ line: 1, qty: 10 }] }],
+    [{ key: "MISSING_QC:ZZ-PLAN-Q:", code: "MISSING_QC", message: "x" }, { key: "MISSING_QC:ZZ-PLAN-2:", code: "MISSING_QC", message: "x" }]), "q.xlsx"]);
+  assert.deepEqual(keys(sq).sort(), ["FRACTIONAL_PALLET:ZZ-PLAN-Q:1", "MISSING_QC:ZZ-PLAN-2:"], "lấy QC 30 từ danh mục, bỏ cảnh báo thiếu QC, báo pallet lẻ theo QC mới; mã không có QC danh mục vẫn cảnh báo"); n++;
+  assert.deepEqual((await call("fn_plan_get", [planner, sq.id])).items.map((i: { qc: number | null }) => i.qc), [30, null]); n++;
+  const s1q = await call("fn_plan_save", [planner, plan(tmr, 2, [{ sku: "ZZ-PLAN-Q", qc: 1, cells: [{ line: 1, qty: 60 }] }]), "q.xlsx"]);
+  assert.equal((await call("fn_plan_get", [planner, s1q.id])).items[0].qc, 30, "QC 1 cũng coi như trống"); n++;
+
   const au = await call("fn_audit_list", [admin, 1, planner, null, null, null]);
   assert.ok(au.rows.some((r: { action: string }) => r.action === "PLAN_PUBLISH") && au.rows.some((r: { action: string }) => r.action === "PLAN_UPLOAD"), "ghi nhật ký"); n++;
   console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất`);
