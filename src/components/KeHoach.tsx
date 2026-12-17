@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dmy, dt, fmt, rpc } from "@/components/api";
 import { Err } from "@/components/ui";
 import { nowVN } from "@/lib/chot-ca";
-import { buildBoard, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, PlanError, planTotals, planWindow, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type ParsedPlan, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
+import { buildBoard, currentPlanShift, hmin, lineTime, lineTotals, parsePlans, PlanError, planTotals, planWindow, readSheet, type ParsedBook, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
 
 const f1 = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
 const pf = (n: number | null) => (n === null ? "–" : `${Math.round(n * 100)}%`);
@@ -71,63 +71,90 @@ function Kpis({ plan, board }: { plan: PlanView; board: BoardData }) {
   </div>);
 }
 
-/** Tải file kế hoạch: đọc ngay trên máy, lưu bản nháp, xác nhận từng cảnh báo, phát hành. */
+/** Tải file kế hoạch: đọc ngay trên máy (một trang có thể chứa cả CA 1 và CA 2), lưu bản nháp từng ca, xác nhận cảnh báo, phát hành. */
 function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublished: (day: string, no: 1 | 2) => void }) {
-  const [parsed, setParsed] = useState<ParsedPlan | null>(null), [file, setFile] = useState(""), [saved, setSaved] = useState<Saved | null>(null), [draft, setDraft] = useState<PlanView | null>(null);
+  const [buf, setBuf] = useState<ArrayBuffer | null>(null), [file, setFile] = useState(""), [book, setBook] = useState<ParsedBook | null>(null), [sheets, setSheets] = useState<string[]>([]), [sheet, setSheet] = useState("");
+  const [pick, setPick] = useState<Set<number>>(new Set()), [saved, setSaved] = useState<{ draft: PlanView; warnings: Warning[] }[]>([]);
   const [ack, setAck] = useState<Set<string>>(new Set()), [err, setErr] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
+  async function read(b: ArrayBuffer, name?: string) {
+    setErr(""); setBook(null); setSaved([]); setAck(new Set());
+    try {
+      const r = await parsePlans(b, name);
+      setBook(r); setSheets(r.sheets); setSheet(r.sheet); setPick(new Set(r.plans.filter((p) => p.items.length).map((p) => p.no)));
+    } catch (e) {
+      setErr(e instanceof PlanError ? e.message : "Không đọc được file: " + (e as Error).message);
+      // Trang đang mở không phải bảng kế hoạch: vẫn cho chọn trang khác.
+      try { const s = await readSheet(b, name); setSheets(s.names); setSheet(s.name); } catch { setSheets([]); }
+    }
+  }
   async function load(f?: File) {
     if (!f) return;
-    setErr(""); setMsg(""); setParsed(null); setSaved(null); setDraft(null); setAck(new Set());
+    setErr(""); setMsg(""); setBook(null); setSaved([]); setAck(new Set()); setSheets([]); setBuf(null);
     if (!/\.xlsx$/i.test(f.name)) { setErr("Cần file Excel .xlsx (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx)."); return; }
-    if (f.size > 5e6) { setErr("File kế hoạch lớn hơn 5 MB, kiểm tra lại có đúng file không."); return; }
-    try { setParsed(await parsePlan(await f.arrayBuffer())); setFile(f.name); }
-    catch (e) { setErr(e instanceof PlanError ? e.message : "Không đọc được file: " + (e as Error).message); }
+    if (f.size > 15e6) { setErr("File kế hoạch lớn hơn 15 MB, kiểm tra lại có đúng file không."); return; }
+    const b = await f.arrayBuffer(); setBuf(b); setFile(f.name); await read(b);
   }
   async function open(id: number, warnings?: Warning[]) {
     const p = await rpc<PlanView>("plan.get", { id });
-    setDraft(p); setSaved({ id: p.id, version: p.version, warnings: warnings ?? p.warnings }); setAck(new Set());
+    return { draft: p, warnings: warnings ?? p.warnings };
   }
   async function save() {
-    if (!parsed || busy) return;
+    if (!book || busy) return;
+    const plans = book.plans.filter((p) => pick.has(p.no) && p.items.length);
+    if (!plans.length) { setErr("Chọn ít nhất một ca có số thùng."); return; }
     setBusy(true); setErr("");
-    try { const s = await rpc<Saved>("plan.save", { file, plan: parsed }); await open(s.id, s.warnings); setParsed(null); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  }
-  async function publish() {
-    if (!saved || !draft || busy) return;
-    setBusy(true); setErr("");
+    const name = sheets.length > 1 ? `${file} · ${book.sheet}`.slice(0, 200) : file;
+    const out: { draft: PlanView; warnings: Warning[] }[] = [];
     try {
-      const r = await rpc<{ version: number; changed: number; removed: number }>("plan.publish", { id: saved.id, ack: [...ack] });
-      setMsg(`Đã phát hành phiên bản ${r.version} cho ca ${draft.no} ngày ${dmy(draft.day)}. ${r.changed} ô thay đổi${r.removed ? `, ${r.removed} ô bị bỏ so với bản trước` : ""}.`);
-      onPublished(draft.day, draft.no); setSaved(null); setDraft(null);
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+      for (const p of plans) { const s = await rpc<Saved>("plan.save", { file: name, plan: p }); out.push(await open(s.id, s.warnings)); }
+      setBook(null);
+    } catch (e) { setErr((e as Error).message); } finally { setSaved(out); setAck(new Set()); setBusy(false); }
   }
-  const t = parsed ? planTotals(parsed.items) : null;
   // Bản nháp lưu trước giờ vào ca nhưng phát hành sau giờ vào ca: thêm cảnh báo trễ (máy chủ cũng kiểm tra lại).
   const [clock, setClock] = useState(0);
   useEffect(() => { setClock(nowVN()); const x = setInterval(() => setClock(nowVN()), 30000); return () => clearInterval(x); }, []);
-  const warns = useMemo(() => {
-    if (!saved || !draft) return [];
-    const late = clock >= planWindow(draft.day, draft.no).start && !saved.warnings.some((w) => w.code === "LATE_UPLOAD");
-    return late ? [...saved.warnings, { key: "LATE_UPLOAD::", code: "LATE_UPLOAD" as const, message: `Đã qua giờ vào ca ${draft.no} (${draft.no === 1 ? "7h" : "19h"}). Kho có thể đã bắt đầu nhận hàng theo bản trước.` }] : saved.warnings;
-  }, [saved, draft, clock]);
-  const allAck = !!saved && warns.every((w) => ack.has(w.key));
+  const warns = useMemo(() => saved.map(({ draft, warnings }) => {
+    const late = clock >= planWindow(draft.day, draft.no).start && !warnings.some((w) => w.code === "LATE_UPLOAD");
+    return late ? [...warnings, { key: "LATE_UPLOAD::", code: "LATE_UPLOAD" as const, message: `Đã qua giờ vào ca ${draft.no} (${draft.no === 1 ? "7h" : "19h"}). Kho có thể đã bắt đầu nhận hàng theo bản trước.` }] : warnings;
+  }), [saved, clock]);
+  const k = (id: number, key: string) => `${id}|${key}`;
+  const allAck = saved.length > 0 && saved.every((s, i) => warns[i].every((w) => ack.has(k(s.draft.id, w.key))));
+  async function publish() {
+    if (!saved.length || busy) return;
+    setBusy(true); setErr("");
+    const done: string[] = [];
+    try {
+      for (const [i, s] of saved.entries()) {
+        const r = await rpc<{ version: number; changed: number; removed: number }>("plan.publish", { id: s.draft.id, ack: warns[i].filter((w) => ack.has(k(s.draft.id, w.key))).map((w) => w.key) });
+        done.push(`ca ${s.draft.no} ngày ${dmy(s.draft.day)} v${r.version} (${r.changed} ô thay đổi${r.removed ? `, ${r.removed} ô bị bỏ` : ""})`);
+      }
+      setMsg(`Đã phát hành ${done.join("; ")}.`);
+      const first = saved[0].draft; setSaved([]); onPublished(first.day, first.no);
+    } catch (e) { setErr((done.length ? `Đã phát hành ${done.join("; ")}. ` : "") + (e as Error).message); } finally { setBusy(false); }
+  }
+  const all = warns.flatMap((ws, i) => ws.map((w) => k(saved[i].draft.id, w.key)));
   return (<section className="card cc"><h2>Tải kế hoạch ca</h2>
     <label className="cc-drop"><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
-      <b>Chọn file kế hoạch (.xlsx)</b><span className="m">Mẫu như bảng CA 2 ngày 15/12: dòng tiêu đề có ngày, ô &quot;CA n&quot;, dãy số line, cột QC PALLET, cột Tổng. File đọc ngay trên máy này.</span></label>
+      <b>Chọn file kế hoạch (.xlsx)</b><span className="m">File nhà máy &quot;Xây KH&quot;: mỗi ngày một trang &quot;KH dd.mm&quot;, CA 1 và CA 2 cạnh nhau, cột MÃ SP, QC PALLET, dãy line 1..15, dòng nhãn line dưới cùng. File đọc ngay trên máy này.</span></label>
     <Err e={err} />{msg && <p className="msg ok" role="status">{msg}</p>}
-    {!parsed && !saved && drafts.length > 0 && <p className="m">Ca đang xem có bản nháp chưa phát hành: {drafts.map((d) => <button key={d.id} type="button" className="btn alt" style={{ marginLeft: 6 }} onClick={() => open(d.id).catch((e) => setErr(e.message))}>Mở v{d.version}</button>)}</p>}
-    {parsed && t && <div style={{ marginTop: 10 }}>
-      <p><b>{file}</b>: ca {parsed.no} ngày {dmy(parsed.day)} · {parsed.items.filter((i) => i.cells.length).length}/{parsed.items.length} mã chạy ca này · {fmt(t.qty)} thùng · {f1(t.pallets)} pallet · {parsed.lines.length} line</p>
-      <button className="btn" disabled={busy} onClick={save}>Lưu bản nháp và kiểm tra</button></div>}
-    {saved && draft && <div style={{ marginTop: 10 }}>
-      <p>Bản nháp <b>v{saved.version}</b> · ca {draft.no} ngày {dmy(draft.day)} · {draft.file}</p>
-      {warns.length ? <fieldset className="kh-warn"><legend>Xác nhận {warns.length} cảnh báo trước khi phát hành</legend>
-        {warns.map((w) => <label key={w.key} className="check"><input type="checkbox" checked={ack.has(w.key)} onChange={(e) => { const s = new Set(ack); if (e.target.checked) s.add(w.key); else s.delete(w.key); setAck(s); }} /> {w.message}</label>)}
-        <button type="button" className="btn alt" onClick={() => setAck(new Set(warns.map((w) => w.key)))}>Đã xem, xác nhận tất cả</button></fieldset>
-        : <p className="msg ok">Không có cảnh báo.</p>}
-      <PlanTable plan={draft} />
-      <button className="btn cc-go" disabled={busy || !allAck} onClick={publish}>{allAck ? `Phát hành v${saved.version} cho kho` : "Tích đủ các cảnh báo để phát hành"}</button>
+    {buf && sheets.length > 1 && !saved.length && <label style={{ display: "block", marginTop: 8 }}>Trang <select value={sheet} onChange={(e) => { setSheet(e.target.value); setMsg(""); read(buf, e.target.value); }}>{sheets.map((s) => <option key={s} value={s}>{s}</option>)}</select> <span className="m">mặc định là trang đang mở khi lưu file</span></label>}
+    {!book && !saved.length && drafts.length > 0 && <p className="m">Ca đang xem có bản nháp chưa phát hành: {drafts.map((d) => <button key={d.id} type="button" className="btn alt" style={{ marginLeft: 6 }} onClick={() => open(d.id).then((x) => { setSaved([x]); setAck(new Set()); }).catch((e) => setErr(e.message))}>Mở v{d.version}</button>)}</p>}
+    {book && <div style={{ marginTop: 10 }}>
+      <p><b>{file}</b>{sheets.length > 1 ? <> · trang <b>{book.sheet}</b></> : null} · ngày {dmy(book.plans[0].day)}</p>
+      {book.plans.map((p) => { const t = planTotals(p.items); return <label key={p.no} className="check">
+        <input type="checkbox" disabled={!p.items.length} checked={pick.has(p.no)} onChange={(e) => { const s = new Set(pick); if (e.target.checked) s.add(p.no); else s.delete(p.no); setPick(s); }} />{" "}
+        <b>Ca {p.no}</b> ({SHIFT_LABEL[p.no]}): {p.items.length ? `${p.items.length} mã · ${fmt(t.qty)} thùng · ${f1(t.pallets)} pallet · ${new Set(p.items.flatMap((i) => i.cells.map((c) => c.line))).size} line chạy${p.warnings.length ? ` · ${p.warnings.length} cảnh báo` : ""}` : "không có số thùng"}</label>; })}
+      <button className="btn" disabled={busy || !pick.size} onClick={save}>Lưu bản nháp và kiểm tra ({pick.size} ca)</button></div>}
+    {saved.length > 0 && <div style={{ marginTop: 10 }}>
+      {saved.map((s, i) => <div key={s.draft.id} style={{ marginBottom: 14 }}>
+        <h3 style={{ margin: "8px 0" }}>Bản nháp v{s.draft.version} · ca {s.draft.no} ngày {dmy(s.draft.day)} <span className="m">· {s.draft.file}</span></h3>
+        {warns[i].length ? <fieldset className="kh-warn"><legend>Xác nhận {warns[i].length} cảnh báo của ca {s.draft.no}</legend>
+          {warns[i].map((w) => { const id = k(s.draft.id, w.key); return <label key={id} className="check"><input type="checkbox" checked={ack.has(id)} onChange={(e) => { const x = new Set(ack); if (e.target.checked) x.add(id); else x.delete(id); setAck(x); }} /> {w.message}</label>; })}
+        </fieldset> : <p className="msg ok">Ca {s.draft.no}: không có cảnh báo.</p>}
+        <details><summary>Xem bảng ca {s.draft.no}</summary><PlanTable plan={s.draft} /></details>
+      </div>)}
+      {all.length > 0 && <button type="button" className="btn alt" onClick={() => setAck(new Set(all))}>Đã xem, xác nhận tất cả cảnh báo</button>}{" "}
+      <button className="btn cc-go" disabled={busy || !allAck} onClick={publish}>{allAck ? `Phát hành ${saved.map((s) => `ca ${s.draft.no}`).join(" + ")} cho kho` : "Tích đủ các cảnh báo để phát hành"}</button>
     </div>}
   </section>);
 }
