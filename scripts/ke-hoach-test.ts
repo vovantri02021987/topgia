@@ -2,7 +2,7 @@
 // Chạy: npm run test:ke-hoach. Không cần database.
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { buildBoard, cellQty, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
+import { buildBoard, cellQty, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, parsePlans, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
 import { zip } from "../src/lib/xlsx";
 let n = 0;
 
@@ -77,10 +77,10 @@ const MERGE = '<mergeCells count="1"><mergeCell ref="D1:R1"/></mergeCells>';
 // ---------- Đọc file CA 2 ----------
 for (const compress of [false, true]) {
   const p = await parsePlan(book(ca2Rows(), MERGE, compress));
-  assert.deepEqual([p.day, p.no, p.items.length, p.lines.length], ["2026-12-15", 2, 23, 15], "ngày, ca, số mã, số line"); n++;
+  assert.deepEqual([p.day, p.no, p.items.length, p.lines.length], ["2026-12-15", 2, 18, 15], "ngày, ca, số mã có chạy line (mã không chạy bị bỏ), số line"); n++;
   const all = p.items.flatMap((i) => i.cells);
   assert.equal(all.reduce((s, c) => s + c.qty, 0), 32715, "tổng thùng của ca"); n++;
-  assert.equal(p.items.reduce((s, i) => s + (i.total ?? 0), 0), 66694, "cột Tổng lưu nguyên"); n++;
+  assert.equal(p.items.reduce((s, i) => s + (i.total ?? 0), 0), 59774, "file một ca: cột Tổng lưu nguyên"); n++;
   assert.deepEqual(p.lines.filter((l) => l.flagged).map((l) => l.no), YEL, "line tô vàng"); n++;
   assert.deepEqual([p.lines[2].label, p.lines[4].label, p.lines[7].label], ["GAĐ", "CAPPY/ MINO", "TH"], "nhãn line"); n++;
   assert.equal(all.filter((c) => c.red).length, 7, "7 ô chữ đỏ"); n++;
@@ -92,10 +92,11 @@ assert.equal((await parsePlan(book(ca2Rows({ caText: "CA 1" })))).no, 1); n++;
 
 // ---------- Ô đặc biệt ----------
 const odd = await parsePlan(book(ca2Rows({ cell: (sku, l) => sku === "02010102008" && l === 1 ? { rich: ["1,", "152"] } : sku === "02010102001" && l === 1 ? { f: "200*2", v: 400 } : sku === "02010102002" && l === 1 ? "1.152" : sku === "02010101001" && l === 2 ? "  " : undefined })));
-assert.deepEqual(odd.items.slice(0, 4).map((i) => i.cells.map((c) => c.qty)), [[400], [1152], [1152], []], "công thức, rich text, chuỗi có dấu nghìn; ô trống bỏ qua"); n++;
+assert.deepEqual(["02010102001", "02010102008", "02010102002"].map((k) => odd.items.find((i) => i.sku === k)!.cells.map((c) => c.qty)), [[400], [1152], [1152]], "công thức, rich text, chuỗi có dấu nghìn"); n++;
+assert.ok(!odd.items.some((i) => i.sku === "02010101001"), "ô trống bỏ qua, mã không chạy line nào không vào kế hoạch"); n++;
 assert.deepEqual([cellQty("1,152"), cellQty("1.152"), cellQty("-"), cellQty(""), cellQty("12"), cellQty("abc"), cellQty(5)], [1152, 1152, null, null, 12, "bad", 5]); n++;
 const dup = await parsePlan(book(ca2Rows({ extra: [["02010102001", "1 thùng 16 gói (dòng 2)", 200, 100, ...L.slice(1).map(() => "-"), 0]] })));
-assert.deepEqual([dup.items.length, dup.items[0].cells], [23, [{ line: 1, qty: 500, red: false }]], "mã lặp: cộng dồn cùng line"); n++;
+assert.deepEqual([dup.items.length, dup.items[0].cells], [18, [{ line: 1, qty: 500, red: false }]], "mã lặp: cộng dồn cùng line"); n++;
 assert.ok(dup.warnings.some((w) => w.key === "DUPLICATE_CELL:02010102001:1")); n++;
 const numSku = await parsePlan(book(ca2Rows({ extra: [[2010102999, "Mã ô số", 100, 100, 100, ...L.slice(1).map(() => "-"), 100]] })));
 assert.ok(numSku.items.some((i) => i.sku === "2010102999") && numSku.warnings.some((w) => w.key === "SKU_NUMERIC:2010102999:"), "mã ô số giữ dạng chữ, có cảnh báo"); n++;
@@ -110,7 +111,7 @@ assert.ok(lost.warnings.some((w) => w.code === "BAD_ROW" && w.message.includes("
 const fl = await parsePlan(book(ca2Rows({ cell: (sku, l) => (sku === "02010102001" && l === 1 ? { f: "4.1*120", v: 4.1 * 120 } : undefined) })));
 assert.equal(fl.items[0].cells[0].qty, 492, "công thức ra số gần nguyên được làm tròn"); n++;
 assert.equal((await parsePlan(book(ca2Rows({ head: ["MÃ SP", 46371, "QC PALLET", ...L, "Tổng"] })))).day, "2026-12-15", "ô ngày kiểu Date của Excel"); n++;
-assert.equal((await parsePlan(book(ca2Rows(), MERGE, false, true))).items.length, 23, "bỏ trang tính ẩn, đọc trang đang mở"); n++;
+assert.equal((await parsePlan(book(ca2Rows(), MERGE, false, true))).items.length, 18, "bỏ trang tính ẩn, đọc trang đang mở"); n++;
 
 // ---------- File sai ----------
 const code = async (b: Uint8Array) => { try { await parsePlan(b); return "OK"; } catch (e) { return e instanceof PlanError ? e.code : String(e); } };
@@ -135,6 +136,74 @@ assert.deepEqual([b.totals.planned, b.totals.pallets, b.totals.received, b.total
 const lt = lineTotals(view);
 assert.deepEqual([lt.get(3)!.qty, lt.get(3)!.pallets, lt.get(3)!.skus[0].changed, lt.get(7)!.pallets], [1800, 22.5, true, 30], "thẻ line: line 3 có 22,5 pallet, số đỏ"); n++;
 assert.deepEqual(buildBoard(null, [], []).rows, []); n++;
+// ---------- File nhà máy: nhiều trang "KH dd.mm", CA 1 và CA 2 cạnh nhau ----------
+type Pg = { name: string; rows: V[][]; merges?: string; hiddenRows?: number[]; hidden?: boolean };
+function bookN(pages: Pg[], active: number): Uint8Array {
+  const NS = "http://schemas.openxmlformats.org", R = `${NS}/officeDocument/2006/relationships`, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const ws = (p: Pg) => `${H}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData>${p.rows.map((r, i) => `<row r="${i + 1}"${p.hiddenRows?.includes(i + 1) ? ' hidden="1"' : ""}>${r.map((v, c) => cellXml(v, col(c) + (i + 1))).join("")}</row>`).join("")}</sheetData>${p.merges ?? ""}</worksheet>`;
+  const base = zipFiles(book([["x"]]));
+  return zip([
+    ...base.filter(([n]) => !/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/)/.test(n)),
+    ["xl/workbook.xml", `${H}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView activeTab="${active}"/></bookViews><sheets>${pages.map((p, i) => `<sheet name="${esc(p.name)}" sheetId="${i + 1}"${p.hidden ? ' state="hidden"' : ""} r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `${H}<Relationships xmlns="${NS}/package/2006/relationships">${pages.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rS" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ...pages.map((p, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, ws(p)]),
+  ]);
+}
+// Tách lại các tệp từ zip không nén do book() dựng (chỉ để dùng lại styles.xml, [Content_Types].xml).
+function zipFiles(z: Uint8Array): [string, string][] {
+  const v = new DataView(z.buffer, z.byteOffset, z.byteLength), td = new TextDecoder(), out: [string, string][] = []; let p = 0;
+  while (v.getUint32(p, true) === 0x04034b50) {
+    const cs = v.getUint32(p + 18, true), nl = v.getUint16(p + 26, true), xl = v.getUint16(p + 28, true);
+    out.push([td.decode(z.subarray(p + 30, p + 30 + nl)), td.decode(z.subarray(p + 30 + nl + xl, p + 30 + nl + xl + cs))]); p += 30 + nl + xl + cs;
+  }
+  return out;
+}
+const blank = (n: number) => Array.from({ length: n }, () => null as V);
+// Cột: A mã, B tên, C SL, D loại thùng, E sản lượng, F QC PALLET, G:U ca 1 line 1..15, V:AJ ca 2 line 1..15, AK Tổng (công thức chỉ cộng G:AG như file thật)
+const line2 = (c1: Record<number, V>, c2: Record<number, V>) => [...L.map((l) => c1[l] ?? null), ...L.map((l) => c2[l] ?? null)];
+const kh = (date: string, rows: [string, string, V, Record<number, V>, Record<number, V>][], tail: V[][] = []): V[][] => [
+  ["#REF!"], [...blank(6), "CA 1", ...blank(14), "CA 2"],
+  ["MÃ SP", `Ngày ${date}`, "SL", "LOẠI THÙNG", "sản lượng", "QC PALLET", ...L, ...L.map((l) => (l === 15 ? { s: YELLOW, v: l } : l)), "Tổng", "LỆCH"],
+  ...rows.map(([sku, name, qc, c1, c2]): V[] => [sku, name, 16, 200, 106.67, qc, ...line2(c1, c2), 0, 0]),
+  [...blank(6), ...LABELS, ...LABELS.map((t) => t.replace("CAPPY/ MINO", "CAPPY/MINO")), 1], [], ...tail,
+];
+const KHM = '<mergeCells count="2"><mergeCell ref="G2:U2"/><mergeCell ref="V2:AJ2"/></mergeCells>';
+const day17 = kh("17/12/2026", [
+  ["02010102008", "1 thùng 30 gói giấy ăn 3 màu", 96, { 1: 1152, 15: 480 }, { 1: 1152, 15: 480 }],
+  ["02010102010", "1 thùng 36 gói (lọc ẩn)", 70, {}, {}],
+  ["02010113003", "GVS 5 BỊCH PIO + QUÀ (dòng cũ trùng mã)", 1, {}, {}],
+  ["02010101013", "1 thùng 12 bịch đa sắc", 28, { 11: { s: RED, v: 1064 }, 12: 896 }, { 11: 1064, 12: 1064 }],
+  ["02010113003", "1 thùng 5 bịch khăn giấy PIO", 132, { 4: 2904, 5: 1584 }, { 4: 2904, 5: 1584 }],
+  ["0201011500011", "Cappy thùng 5 mino + quà", 1, { 7: 700 }, { 7: 700 }],
+  ["02010106005", "1 thùng 16 gói sắc hạ", 125, { 3: 500 }, {}],
+], [[null, "1 thùng 30 gói (bảng tính pallet phụ)", null, null, null, null, 12, ...blank(14), 12]]);
+const fac = bookN([
+  { name: "0.DANH MỤC", rows: [["x"]], hidden: true },
+  { name: "KH 16.12 ", rows: kh("16/12/2026", [["02010102001", "1 thùng 16 gói", 200, { 1: 400 }, { 1: 400 }]]), merges: KHM },
+  { name: "KH 17.12 ", rows: day17, merges: KHM, hiddenRows: [5, 6] },
+  { name: "KH 18.12", rows: kh("17/12/2026", [["02010102001", "1 thùng 16 gói", 200, { 1: 400 }, {}]]), merges: KHM },
+  { name: "tuần", rows: [["Tuần 51"]] },
+], 2);
+const fb = await parsePlans(fac);
+assert.deepEqual([fb.sheet, fb.sheets, fb.plans.map((p) => [p.day, p.no])], ["KH 17.12", ["KH 16.12", "KH 17.12", "KH 18.12", "tuần"], [["2026-12-17", 1], ["2026-12-17", 2]]], "đọc trang đang mở, bỏ trang ẩn, ra 2 ca"); n++;
+const [f1p, f2p] = fb.plans;
+const cells = (p: typeof f1p) => p.items.map((i) => `${i.sku}:${i.qc}:${i.cells.map((c) => `${c.line}=${c.qty}${c.red ? "r" : ""}`).join(",")}`);
+assert.deepEqual(cells(f1p), ["02010102008:96:1=1152,15=480", "02010101013:28:11=1064r,12=896", "02010113003:132:4=2904,5=1584", "0201011500011:null:7=700", "02010106005:125:3=500"],
+  "ca 1: dòng lọc ẩn không chạy bị bỏ, dòng cũ trùng mã không lấy QC 1, QC 1 coi như thiếu"); n++;
+assert.deepEqual(cells(f2p), ["02010102008:96:1=1152,15=480", "02010101013:28:11=1064,12=1064", "02010113003:132:4=2904,5=1584", "0201011500011:null:7=700"], "ca 2 đọc cột V:AJ"); n++;
+assert.deepEqual(f1p.items.map((i) => i.total), [3264, 4088, 8976, 1400, 500], "tổng ngày = ca 1 + ca 2 (không theo cột Tổng của file)"); n++;
+assert.deepEqual([f1p.lines[6].label, f2p.lines[6].label, f1p.lines[14].flagged, f2p.lines[14].flagged], ["CAPPY/ MINO", "CAPPY/MINO", false, true], "nhãn và line tô vàng theo từng ca"); n++;
+assert.deepEqual([f1p.warnings.map((w) => w.code), f2p.warnings.map((w) => w.code)], [["MISSING_QC"], ["MISSING_QC"]], "dừng ở dòng nhãn line, bảng phụ bên dưới không báo lỗi"); n++;
+const f16 = await parsePlans(fac, "KH 16.12");
+assert.deepEqual([f16.sheet, f16.plans.map((p) => p.items[0].cells[0].qty)], ["KH 16.12", [400, 400]], "chọn trang khác"); n++;
+const f18 = await parsePlans(fac, "KH 18.12");
+assert.deepEqual([f18.plans[0].warnings.map((w) => w.key), f18.plans[1].items.length], [["SHEET_DATE::"], 0], "tên trang khác ngày tiêu đề: cảnh báo; ca không có số thùng: 0 mã"); n++;
+assert.equal(await parsePlans(fac, "tuần").then(() => "OK", (e) => e.code), "NO_LINE_HEADER"); n++;
+const hid = await parsePlans(bookN([{ name: "KH 17.12", rows: day17, merges: KHM, hiddenRows: [4] }], 0));
+assert.ok(hid.plans[0].warnings.some((w) => w.key === "HIDDEN_ROW:02010102008:"), "dòng ẩn có số thùng: vẫn tính, có cảnh báo"); n++;
+const noCa = kh("17/12/2026", [["02010102001", "x", 200, { 1: 400 }, { 1: 400 }]]); noCa[1] = [];
+assert.deepEqual((await parsePlans(bookN([{ name: "KH 17.12", rows: noCa }], 0))).plans.map((p) => p.no), [1, 2], "không có ô CA: dãy trước là ca 1, dãy sau là ca 2"); n++;
+
 // Ca nhà máy: ca 1 07–19h, ca 2 19h–07h sáng hôm sau
 const T = (x: string) => Date.parse(x + "Z"), iso = (t: number) => new Date(t).toISOString().slice(0, 16);
 assert.deepEqual([planWindow("2026-12-16", 1), planWindow("2026-12-16", 2)].map((w) => [iso(w.start), iso(w.end)]),
