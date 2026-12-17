@@ -117,6 +117,22 @@ dl.summary{padding:4px 14px;border:2px solid var(--brand);font-size:16px}.summar
 .plallow{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.plist{list-style:none;padding:0;margin:6px 0}.plist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .plracks{display:grid;gap:8px 16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.rackbar{display:grid;grid-template-columns:84px 1fr;gap:2px 8px;align-items:center}.rackbar .bar{margin:0}.rackbar span{grid-column:2}
 .pda .plkpi{grid-template-columns:1fr 1fr;gap:8px}.pda .plkpi .card{padding:10px}.pda .plkpi .card:first-child{grid-column:1/-1}.pda .plkpi .n{font-size:22px}.pda .plkpi .m{font-size:13px}
+/* Vận hành khu PL trên màn hình web rộng: khung vừa cửa sổ, KPI một hàng, sơ đồ + bảng chọn + mức lấp đầy theo dãy cùng một trang. Nhỏ hơn 1100px thì xếp dọc như cũ. */
+.rkb{display:none}.rkn2{font-weight:400;font-size:12px;color:var(--mute);display:none}.plfit .rkn2{display:inline}.plhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}.plhead h1{margin-bottom:4px}.plhead p{margin:0}.plmap,.plside{min-width:0}.plside{display:grid;gap:12px;align-content:start}.plrackcard h2{margin:0 0 8px;font-size:16px}
+@media screen and (min-width:1100px){
+main:has(.plfit){max-width:2200px;padding-top:8px;padding-bottom:10px}
+.plfit{display:flex;flex-direction:column;min-height:0}.plfit>*{flex:none}
+.plfit .plhead h1{margin:0 0 4px;font-size:21px}.plfit .plhead .plsub{margin-left:auto;font-size:13px}
+.plfit .plkpi{grid-template-columns:1.35fr repeat(4,minmax(0,1fr));gap:8px;margin:0 0 6px}.plfit .plkpi .card{padding:7px 12px}.plfit .plkpi .n{font-size:24px;line-height:1.15}.plfit .plkpi .m{font-size:12px;line-height:1.3}.plfit .plkpi .bar{margin:3px 0}
+.plfit .plegend{gap:2px 12px;margin:0 0 6px;font-size:12px}
+.plfit .plmain{flex:1 1 0;min-height:0;grid-template-columns:minmax(0,1fr) 400px;align-items:stretch}
+.plfit .plmap{display:flex;flex-direction:column;min-height:0}.plfit .plmap .mapview{flex:1;min-height:0;display:flex;flex-direction:column}.plfit .plmap .mapbox{flex:1;min-height:0;max-height:none}.plfit .plmap .mapbox svg.map:not(.mini){max-height:var(--maph,none)!important}.plfit .plmap .legend{flex:none;margin-top:6px;gap:2px 12px;font-size:11.5px}
+.plfit .mapctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}.plfit .mapctl .areapick{margin:0}.plfit .mapctl .areapick select{min-height:40px;font-size:15px;max-width:260px}.plfit .mapctl .row{margin:0;flex:1 1 260px}.plfit .mapctl>p{flex-basis:100%;margin:0}
+.plfit .plside{min-height:0;overflow:hidden;grid-template-rows:minmax(0,1fr) auto;align-content:stretch}.plfit .plpanel{min-height:0;overflow:auto;padding:10px 12px}.plfit .plpanel h2{margin:0 0 4px}.plfit .plpanel h3{margin:8px 0 4px}.plfit .plfill{margin-bottom:8px}.plfit .plfill .btn{min-height:46px;font-size:19px}.plfit .plallow{margin-top:8px;padding-top:8px}.plfit .plrackcard{min-height:0;max-height:clamp(150px,37vh,440px);overflow:auto;padding:8px 12px}.plfit .plrackcard h2{margin:0 0 6px;font-size:15px}
+.plfit .plracks{grid-template-columns:1fr 1fr;gap:3px 14px}.plfit .plpanel .item{padding:6px 10px}.plfit .rackbar{grid-template-columns:58px 1fr auto;gap:6px}.plfit .rackbar>span{grid-column:auto;white-space:nowrap;font-size:12px;display:flex;align-items:center;gap:4px;min-width:50px;justify-content:flex-end}.plfit .rackbar b{font-size:13px}.plfit .rkn{display:none}.plfit .rkb{display:inline-block;min-width:18px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font-style:normal;font-size:11px;font-weight:700;text-align:center;line-height:16px}
+}
+@media screen and (min-width:1100px) and (max-height:820px){.plfit .plrackcard{max-height:clamp(120px,26vh,440px)}.plfit .plkpi .card{padding:5px 10px}.plfit .plkpi .n{font-size:20px}.plfit .plkpi .m{font-size:11px}.plfit .plhead h1{font-size:19px}}
+@media screen and (min-width:1500px){.plfit .plmain{grid-template-columns:minmax(0,1fr) 460px}}
 /* Chốt ca TMĐT */
 .cc{--cc-ok:var(--teal);--cc-warn:var(--brand);--cc-bad:var(--bad)}
 .cc-pick{gap:10px;align-items:center}.cc-pick label{display:inline-flex;gap:6px;align-items:center}
