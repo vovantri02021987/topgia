@@ -214,6 +214,26 @@ const lt2 = { hours: [{ line: 3, hours: "9.50" }], down: [{ line: 3, min: 35 }],
 assert.deepEqual([lineTime(lt2, 3), lineTime(lt2, 1)].map((t) => [t.plannedMin, t.custom, t.downMin, t.runMin]), [[570, true, 35, 265], [720, false, 0, 300]], "giờ chạy = đã qua − dừng, không vượt giờ chạy kế hoạch; mặc định cả ca 12 giờ"); n++;
 assert.equal(lineTime({ ...lt2, elapsed_min: 700 }, 3).runMin, 570, "line chạy 9,5 giờ: đã chạy không vượt 9h30"); n++;
 assert.deepEqual([hmin(265), hmin(720), hmin(5)], ["4h25", "12h00", "0h05"]); n++;
+// Quà khuyến mãi ghi dưới dòng nhãn line: tên quà, tổng = tổng các ô line, combo (ô gộp); dòng định mức / tổng không khớp bị bỏ
+const giftRows: V[][] = [
+  [null, "định mức cho phép", null, null, null, null, ...line2({ 1: 1800, 8: 2400 }, {})],
+  [null, "Ly thủy tinh tre 380ml", 2900, "6TH + Bình giữ nhiệt", null, null, ...line2({ 8: 2000, 13: 900 }, {})],
+  [null, "Lì xì", 2900, null, null, null, ...line2({ 8: 2000, 13: 900 }, {})],
+  [null, "5 PIO + TH MINI", 672, "5 PIO + QUÀ", null, null, ...line2({ 7: 124 }, {})],
+  [null, "Khăn ướt", 300, "6TH + khăn", null, null, ...line2({ 8: 100 }, { 8: 200 })],
+];
+const gk = await parsePlans(bookN([{ name: "KH 18.12", rows: kh("18/12/2026", [["02010104001", "1 thùng 6 bịch tiểu hạ", 132, { 8: 2496, 13: 2496 }, { 8: 2496 }]], giftRows),
+  merges: '<mergeCells count="3"><mergeCell ref="G2:U2"/><mergeCell ref="V2:AJ2"/><mergeCell ref="D8:D9"/></mergeCells>' }], 0));
+assert.deepEqual(gk.plans.map((p) => p.gifts.map((g) => `${g.name}|${g.combo}|${g.cells.map((c) => `${c.line}=${c.qty}`).join(",")}`)),
+  [["Ly thủy tinh tre 380ml|6TH + Bình giữ nhiệt|8=2000,13=900", "Lì xì|6TH + Bình giữ nhiệt|8=2000,13=900", "Khăn ướt|6TH + khăn|8=100"], ["Khăn ướt|6TH + khăn|8=200"]],
+  "đọc quà theo line từng ca, combo lấy từ ô gộp; bỏ dòng định mức và dòng tổng không khớp"); n++;
+const gview = { ...gk.plans[0], id: 1, version: 1, status: "DRAFT", file: null, uploaded_by: "", uploaded_at: "", published_by: null, published_at: null,
+  items: gk.plans[0].items.map((i) => ({ ...i, known: true, cells: i.cells.map((c) => ({ ...c, changed: false })) })) } as PlanView;
+const gl = comboLines(gview, new Map([["02010104001", { sku: "02010104001", combo: true, gifts: [{ name: "Lồng đèn", qty: 1 }], note: null }]]));
+assert.deepEqual([...gl.entries()].map(([l, xs]) => [l, xs.map((x) => `${x.info.source}:${x.name}:${x.need.map((g) => `${g.qty} ${g.name}`).join("+")}`)]),
+  [[8, ["file:6TH + Bình giữ nhiệt:2000 Ly thủy tinh tre 380ml+2000 Lì xì", "file:6TH + khăn:100 Khăn ướt"]], [13, ["file:6TH + Bình giữ nhiệt:900 Ly thủy tinh tre 380ml+900 Lì xì"]]],
+  "line có quà trong file: lấy theo file, không cộng thêm quà theo danh mục"); n++;
+assert.equal(day17.length > 0 && (await parsePlans(fac)).plans[0].gifts.length, 0, "file không có khối quà: không có quà"); n++;
 // Combo quà: đoán quà theo tên mã, danh mục ghi đè, line chạy combo và số quà cần
 assert.deepEqual(["1 thùng 20 gói giấy ăn Tết 2027 + quà gấu bông (lẻ)", "1 thùng 20 gói Tết + bao lì xì + set trang trí", "GVS 5 BỊCH PIO + QUÀ", "1 thùng 4 bịch Cappy (thùng 5 mino+quà)", "GVS 6 BỊCH TIỂU HẠ+ LỒNG ĐÈN", "1 thùng 6 bịch Cappy"]
   .map((x) => giftsFromName(x).map((g) => g.name)), [["gấu bông lẻ"], ["bao lì xì", "set trang trí"], ["Quà (chưa khai báo loại)"], ["Quà (chưa khai báo loại)"], ["LỒNG ĐÈN"], []]); n++;
