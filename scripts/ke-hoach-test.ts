@@ -231,7 +231,7 @@ const gview = { ...gk.plans[0], id: 1, version: 1, status: "DRAFT", file: null, 
   items: gk.plans[0].items.map((i) => ({ ...i, known: true, cells: i.cells.map((c) => ({ ...c, changed: false })) })) } as PlanView;
 const gl = comboLines(gview, new Map([["02010104001", { sku: "02010104001", combo: true, gifts: [{ name: "Lồng đèn", qty: 1 }], note: null }]]));
 assert.deepEqual([...gl.entries()].map(([l, xs]) => [l, xs.map((x) => `${x.info.source}:${x.name}:${x.need.map((g) => `${g.qty} ${g.name}`).join("+")}`)]),
-  [[8, ["file:6TH + Bình giữ nhiệt:2000 Ly thủy tinh tre 380ml+2000 Lì xì", "file:6TH + khăn:100 Khăn ướt"]], [13, ["file:6TH + Bình giữ nhiệt:900 Ly thủy tinh tre 380ml+900 Lì xì"]]],
+  [[8, ["file:Thùng 6TH + Bình giữ nhiệt:2000 Ly thủy tinh tre 380ml+2000 Lì xì", "file:Thùng 6TH + khăn:100 Khăn ướt"]], [13, ["file:Thùng 6TH + Bình giữ nhiệt:900 Ly thủy tinh tre 380ml+900 Lì xì"]]],
   "line có quà trong file: lấy theo file, không cộng thêm quà theo danh mục"); n++;
 assert.equal(day17.length > 0 && (await parsePlans(fac)).plans[0].gifts.length, 0, "file không có khối quà: không có quà"); n++;
 // Combo quà: đoán quà theo tên mã, danh mục ghi đè, line chạy combo và số quà cần

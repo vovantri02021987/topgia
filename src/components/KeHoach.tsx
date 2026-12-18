@@ -83,7 +83,7 @@ function ComboPanel({ plan, combos, mobile }: { plan: PlanView; combos: Map<stri
   return (<section className="card kh-combocard"><h2>🎁 Line chạy combo quà · {cl.size} line</h2>
     {mobile ? <ul className="kh-skus">{rows.map((r, k) => <li key={`${r.line}-${r.sku}-${k}`}><span><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""} · {r.name}<br /><small className="kh-gift">🎁 {giftText(r.info.gifts)}</small></span>
       <span className="num">{r.qty !== null ? `${fmt(r.qty)} thùng` : ""}{r.need.some((n) => n.qty !== null) ? <><br /><small className="m">{r.need.filter((n) => n.qty !== null).map((n) => `${fmt(n.qty!)} ${n.name}`).join(", ")}</small></> : null}</span></li>)}</ul>
-      : <div className="sc"><table><thead><tr><th>Line</th><th>Mã combo</th><th>Combo</th><th className="num">Thùng KH</th><th>Quà kèm (số quà/thùng)</th><th>Quà cần chuẩn bị</th><th>Nguồn</th></tr></thead>
+      : <div className="sc"><table><thead><tr><th>Line</th><th>Mã combo</th><th>Combo / thùng đóng</th><th className="num">Thùng KH</th><th>Quà kèm (số quà/thùng)</th><th>Quà cần chuẩn bị</th><th>Nguồn</th></tr></thead>
         <tbody>{rows.map((r, k) => <tr key={`${r.line}-${r.sku}-${k}`}><td><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""}</td><td>{r.sku || <span className="m">theo file</span>}</td><td>{r.name}</td><td className="num">{r.qty !== null ? fmt(r.qty) : "-"}</td>
           <td>{r.info.gifts.map((g, i) => <div key={i}>🎁 {g.name}{g.qty ? ` × ${f1(g.qty)}` : ""}</div>)}{r.info.note ? <small className="m">{r.info.note}</small> : null}</td>
           <td>{r.need.map((n, i) => <div key={i}>{n.qty === null ? <span className="m">chưa có số quà/thùng</span> : `${fmt(n.qty)} ${n.name}`}</div>)}</td>

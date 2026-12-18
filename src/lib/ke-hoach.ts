@@ -397,7 +397,7 @@ export function comboLines(plan: PlanView, catalog: Map<string, ComboRow>) {
   const fileLines = new Set((plan.gifts ?? []).flatMap((g) => g.cells.map((c) => c.line)));
   for (const g of plan.gifts ?? []) for (const c of g.cells) {
     const arr = m.get(c.line) ?? []; m.set(c.line, arr);
-    const key = g.combo ?? "", ex = arr.find((x) => x.info.source === "file" && x.name === (key || "Quà theo kế hoạch"));
+    const key = g.combo ? `Thùng ${g.combo}` : "", ex = arr.find((x) => x.info.source === "file" && x.name === (key || "Quà theo kế hoạch"));
     if (ex) { ex.info.gifts.push({ name: g.name, qty: null }); ex.need.push({ name: g.name, qty: c.qty }); }
     else arr.push({ sku: "", name: key || "Quà theo kế hoạch", qty: null, info: { gifts: [{ name: g.name, qty: null }], note: null, source: "file" }, need: [{ name: g.name, qty: c.qty }] });
   }
