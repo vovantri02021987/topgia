@@ -152,6 +152,19 @@ try {
   const s1q = await call("fn_plan_save", [planner, plan(tmr, 2, [{ sku: "ZZ-PLAN-Q", qc: 1, cells: [{ line: 1, qty: 60 }] }]), "q.xlsx"]);
   assert.equal((await call("fn_plan_get", [planner, s1q.id])).items[0].qc, 30, "QC 1 cũng coi như trống"); n++;
 
+  // Danh mục quà combo: plan.manage khai báo, mọi người xem
+  await fails("fn_combo_set", [staff, "ZZ-COMBO", true, j([{ name: "Bình đá", qty: 1 }]), ""], /quyền|permission/i);
+  await fails("fn_combo_set", [planner, "ZZ-COMBO", true, j([{ name: " ", qty: null }]), ""], /ít nhất một món quà/);
+  await fails("fn_combo_set", [planner, "ZZ-COMBO", true, j([{ name: "Bình", qty: 0 }]), ""], /Số quà/);
+  await call("fn_combo_set", [planner, " ZZ-COMBO ", true, j([{ name: "Bình đá 1L", qty: 1 }, { name: "Bao lì xì", qty: 5 }, { name: "", qty: null }]), "Tết"]);
+  await call("fn_combo_set", [planner, "ZZ-NOT", false, j([{ name: "x", qty: 1 }]), ""]);
+  const cl = await call("fn_combo_list", [staff]);
+  assert.deepEqual(cl.filter((r: { sku: string }) => r.sku.startsWith("ZZ-")).map((r: { sku: string; combo: boolean; gifts: unknown; note: string | null }) => [r.sku, r.combo, r.gifts, r.note]),
+    [["ZZ-COMBO", true, [{ name: "Bình đá 1L", qty: 1 }, { name: "Bao lì xì", qty: 5 }], "Tết"], ["ZZ-NOT", false, [], null]], "lưu quà, bỏ dòng trống; không phải combo thì không giữ quà"); n++;
+  await call("fn_combo_set", [planner, "ZZ-NOT", null, j([]), ""]);
+  assert.ok(!(await call("fn_combo_list", [staff])).some((r: { sku: string }) => r.sku === "ZZ-NOT"), "xóa khai báo"); n++;
+  assert.ok((await call("fn_audit_list", [admin, 1, planner, null, null, null])).rows.some((r: { action: string }) => r.action === "COMBO_GIFTS"), "ghi nhật ký combo"); n++;
+
   const au = await call("fn_audit_list", [admin, 1, planner, null, null, null]);
   assert.ok(au.rows.some((r: { action: string }) => r.action === "PLAN_PUBLISH") && au.rows.some((r: { action: string }) => r.action === "PLAN_UPLOAD"), "ghi nhật ký"); n++;
   console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất`);

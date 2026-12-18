@@ -164,3 +164,5 @@ main:has(.plfit){max-width:2200px;padding-top:8px;padding-bottom:10px}
 .kh-stop summary{display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none}.kh-stop summary::-webkit-details-marker{display:none}
 .kh-stopcard{border-left:4px solid #b3261e}.kh-stoprow td{background:rgba(179,38,30,.08)}.kh-stopcell{background:#b3261e;color:#fff}
 .kh-time th{font-weight:400}
+.kh-table th.kh-combo{background:#e6f6f1;color:#08684f;border-bottom:3px solid #08a888}.kh-gift{color:#08684f}.kh-combocard{border-left:4px solid #08a888}.kh-combopill{background:#08a888;color:#fff}
+.kh-comboform{display:grid;gap:6px;margin:8px 0 12px;max-width:560px}.kh-comboform .row{gap:6px}

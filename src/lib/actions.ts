@@ -93,6 +93,10 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "line.resume": act(z.object({ id: z.number().int().positive(), note: z.string().trim().max(300).default("") }), (me, i) => call("fn_line_resume", [me, i.id, i.note])),
   "line.hours": act(z.object({ day, no: shiftNo, line: z.number().int().min(1).max(99), hours: z.number().min(0).max(12).nullable() }),
     (me, i) => call("fn_line_hours", [me, i.day, i.no, i.line, i.hours])),
+  "combo.list": act(z.object({}), (me) => call("fn_combo_list", [me])),
+  "combo.set": act(z.object({ sku: code, combo: z.boolean().nullable(), note: z.string().trim().max(300).default(""),
+    gifts: z.array(z.object({ name: z.string().trim().max(100), qty: z.number().positive().max(1000).nullable() })).max(20).default([]) }),
+    (me, i) => call("fn_combo_set", [me, i.sku, i.combo, JSON.stringify(i.gifts), i.note])),
   "user.list": act(z.object({}), (me) => call("fn_user_list", [me])),
   "user.save": act(z.object({ emp: z.string().trim().regex(/^[A-Za-z0-9._-]{2,40}$/), name: z.string().trim().min(1).max(100), role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]), active: z.boolean(), reset: z.boolean() }),
     async (me, i) => {

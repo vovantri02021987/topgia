@@ -2,7 +2,7 @@
 // Chạy: npm run test:ke-hoach. Không cần database.
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { buildBoard, cellQty, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, parsePlans, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
+import { buildBoard, cellQty, comboLines, comboOf, giftsFromName, type ComboRow, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, parsePlans, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
 import { zip } from "../src/lib/xlsx";
 let n = 0;
 
@@ -214,6 +214,17 @@ const lt2 = { hours: [{ line: 3, hours: "9.50" }], down: [{ line: 3, min: 35 }],
 assert.deepEqual([lineTime(lt2, 3), lineTime(lt2, 1)].map((t) => [t.plannedMin, t.custom, t.downMin, t.runMin]), [[570, true, 35, 265], [720, false, 0, 300]], "giờ chạy = đã qua − dừng, không vượt giờ chạy kế hoạch; mặc định cả ca 12 giờ"); n++;
 assert.equal(lineTime({ ...lt2, elapsed_min: 700 }, 3).runMin, 570, "line chạy 9,5 giờ: đã chạy không vượt 9h30"); n++;
 assert.deepEqual([hmin(265), hmin(720), hmin(5)], ["4h25", "12h00", "0h05"]); n++;
+// Combo quà: đoán quà theo tên mã, danh mục ghi đè, line chạy combo và số quà cần
+assert.deepEqual(["1 thùng 20 gói giấy ăn Tết 2027 + quà gấu bông (lẻ)", "1 thùng 20 gói Tết + bao lì xì + set trang trí", "GVS 5 BỊCH PIO + QUÀ", "1 thùng 4 bịch Cappy (thùng 5 mino+quà)", "GVS 6 BỊCH TIỂU HẠ+ LỒNG ĐÈN", "1 thùng 6 bịch Cappy"]
+  .map((x) => giftsFromName(x).map((g) => g.name)), [["gấu bông lẻ"], ["bao lì xì", "set trang trí"], ["Quà (chưa khai báo loại)"], ["Quà (chưa khai báo loại)"], ["LỒNG ĐÈN"], []]); n++;
+const cat = new Map<string, ComboRow>([["C1", { sku: "C1", combo: true, gifts: [{ name: "Bình đá", qty: 2 }], note: null }], ["C2", { sku: "C2", combo: false, gifts: [], note: null }]]);
+assert.equal(comboOf("C2", "GVS + QUÀ", cat), null, "khai báo không phải combo: tắt nhận diện theo tên"); n++;
+assert.equal(comboOf("C1", "GVS 5 bịch", cat)?.source, "catalog"); n++;
+const cpv = { lines: [{ no: 1, label: null, flagged: false }, { no: 2, label: null, flagged: false }, { no: 3, label: null, flagged: false }],
+  items: [{ sku: "C1", name: "GVS 5 bịch", cells: [{ line: 3, qty: 700 }] }, { sku: "C3", name: "GVS + lồng đèn", cells: [{ line: 1, qty: 10 }, { line: 3, qty: 5 }] }, { sku: "P", name: "GVS", cells: [{ line: 2, qty: 9 }] }] } as unknown as PlanView;
+const cls = comboLines(cpv, cat);
+assert.deepEqual([...cls.entries()].map(([l, xs]) => [l, xs.map((x) => [x.sku, x.qty, x.need.map((g) => [g.name, g.qty])])]),
+  [[1, [["C3", 10, [["lồng đèn", null]]]]], [3, [["C1", 700, [["Bình đá", 1400]]], ["C3", 5, [["lồng đèn", null]]]]]], "line 2 không chạy combo; số quà = số quà/thùng × thùng"); n++;
 console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất (đọc file)`);
 // Ghi file mẫu ra đĩa để thử tay trên giao diện: KH_FIXTURE_OUT=/tmp/ca2.xlsx npm run test:ke-hoach
 if (process.env.KH_FIXTURE_OUT) { (await import("node:fs")).writeFileSync(process.env.KH_FIXTURE_OUT, book(ca2Rows(), MERGE, true)); console.log("Đã ghi", process.env.KH_FIXTURE_OUT); }
