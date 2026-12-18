@@ -356,3 +356,35 @@ export function lineTotals(plan: PlanView) {
   for (const x of m.values()) x.pallets = r1(x.pallets);
   return m;
 }
+
+// ---------- Combo quà ----------
+export type Gift = { name: string; qty: number | null };
+export type ComboRow = { sku: string; combo: boolean; gifts: Gift[]; note: string | null; name?: string | null; set_by?: string; set_at?: string };
+export type ComboInfo = { gifts: Gift[]; note: string | null; source: "catalog" | "name" };
+const COMBO_WORDS = /\+|quà|tặng|kèm|combo/i;
+/** Quà đoán từ tên mã trong file: các phần sau dấu "+", bỏ ngoặc và chữ "quà" đứng đầu; chỉ ghi "quà" thì chưa rõ loại. */
+export function giftsFromName(name: string): Gift[] {
+  if (!COMBO_WORDS.test(name)) return [];
+  const named = name.split("+").slice(1).map((p) => p.replace(/[()]/g, " ").replace(/^\s*quà\s+/i, "").replace(/\s+/g, " ").trim()).filter((p) => p && !/^quà$/i.test(p));
+  return named.length ? named.map((n) => ({ name: n, qty: null })) : [{ name: "Quà (chưa khai báo loại)", qty: null }];
+}
+/** Thông tin combo của một mã: danh mục quà nếu đã khai báo, không thì đoán theo tên; null = không phải combo. */
+export function comboOf(sku: string, name: string, catalog: Map<string, ComboRow>): ComboInfo | null {
+  const c = catalog.get(sku);
+  if (c) return c.combo ? { gifts: c.gifts, note: c.note, source: "catalog" } : null;
+  const g = giftsFromName(name);
+  return g.length ? { gifts: g, note: null, source: "name" } : null;
+}
+/** Các line đang chạy combo trong ca: line → [{mã, tên, thùng, quà, số quà cần}]. */
+export function comboLines(plan: PlanView, catalog: Map<string, ComboRow>) {
+  const m = new Map<number, { sku: string; name: string; qty: number; info: ComboInfo; need: { name: string; qty: number | null }[] }[]>();
+  for (const it of plan.items) {
+    const info = comboOf(it.sku, it.name, catalog);
+    if (!info) continue;
+    for (const c of it.cells) {
+      const arr = m.get(c.line) ?? []; m.set(c.line, arr);
+      arr.push({ sku: it.sku, name: it.name, qty: c.qty, info, need: info.gifts.map((g) => ({ name: g.name, qty: g.qty === null ? null : Math.ceil(g.qty * c.qty) })) });
+    }
+  }
+  return new Map([...m.entries()].sort((a, b) => a[0] - b[0]));
+}

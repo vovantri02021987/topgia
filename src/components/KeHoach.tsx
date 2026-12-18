@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dmy, dt, fmt, rpc } from "@/components/api";
 import { Err } from "@/components/ui";
 import { nowVN } from "@/lib/chot-ca";
-import { buildBoard, currentPlanShift, hmin, lineTime, lineTotals, parsePlans, PlanError, planTotals, planWindow, readSheet, type ParsedBook, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
+import { buildBoard, comboLines, comboOf, type ComboRow, type Gift, currentPlanShift, hmin, lineTime, lineTotals, parsePlans, PlanError, planTotals, planWindow, readSheet, type ParsedBook, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
 
 const f1 = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
 const pf = (n: number | null) => (n === null ? "–" : `${Math.round(n * 100)}%`);
@@ -37,17 +37,29 @@ function useBoard(day: string, no: 1 | 2) {
   return { data, error, reload: load, changed, clearChanged: () => setChanged("") };
 }
 
+/** Danh mục quà combo (bảng nhỏ, tải một lần, tải lại sau khi sửa). */
+function useCombos() {
+  const [rows, setRows] = useState<ComboRow[]>([]);
+  const load = useCallback(() => { rpc<ComboRow[]>("combo.list", {}).then(setRows).catch(() => setRows([])); }, []);
+  useEffect(() => { load(); }, [load]);
+  const map = useMemo(() => new Map(rows.map((r) => [r.sku, r])), [rows]);
+  return { rows, map, reload: load };
+}
+const NO_COMBOS = new Map<string, ComboRow>();
+const giftText = (g: Gift[]) => g.map((x) => x.name + (x.qty ? ` ×${f1(x.qty)}/thùng` : "")).join(" + ");
+
 /** Bảng mã hàng × line như file kế hoạch, kèm tiến độ nếu có. */
-function PlanTable({ plan, board }: { plan: PlanView; board?: BoardData }) {
+function PlanTable({ plan, board, combos = NO_COMBOS }: { plan: PlanView; board?: BoardData; combos?: Map<string, ComboRow> }) {
+  const cl = comboLines(plan, combos);
   const b = useMemo(() => buildBoard(plan, board?.reported ?? [], board?.received ?? []), [plan, board]);
   const used = plan.lines.filter((l) => plan.items.some((i) => i.cells.some((c) => c.line === l.no)));
   const lines = used.length ? used : plan.lines;
   const lineSum = (no: number) => plan.items.reduce((s, i) => s + (i.cells.find((c) => c.line === no)?.qty ?? 0), 0);
   return (<div className="sc"><table className="kh-table"><thead>
-    <tr><th>Mã SP</th><th>Tên hàng</th><th className="num">QC pallet</th>{lines.map((l) => <th key={l.no} className={"num" + (l.flagged ? " kh-flag" : "")} title={l.flagged ? "Line tô vàng trong file" : undefined}>L{l.no}<br /><small>{l.label}</small></th>)}
+    <tr><th>Mã SP</th><th>Tên hàng</th><th className="num">QC pallet</th>{lines.map((l) => <th key={l.no} className={"num" + (l.flagged ? " kh-flag" : "") + (cl.has(l.no) ? " kh-combo" : "")} title={[l.flagged ? "Line tô vàng trong file" : "", cl.has(l.no) ? "Line chạy combo quà" : ""].filter(Boolean).join(" · ") || undefined}>{cl.has(l.no) ? "🎁 " : ""}L{l.no}<br /><small>{l.label}</small></th>)}
       <th className="num">Kế hoạch</th><th className="num">Pallet</th>{board && <><th className="num">Đã ra</th><th className="num">Đã nhận</th><th className="num">% nhận</th><th className="num">Còn phải nhận (pallet)</th></>}</tr></thead>
     <tbody>{b.rows.filter((r) => r.planned || r.reported || r.received).map((r) => <tr key={r.sku}>
-      <td>{r.sku}{!r.known && <span className="cc-pill" title="Chưa có trong danh mục mã hàng">mới</span>}</td><td>{r.name}</td><td className="num">{r.qc ?? <span className="cc-bad">thiếu</span>}</td>
+      <td>{r.sku}{!r.known && <span className="cc-pill" title="Chưa có trong danh mục mã hàng">mới</span>}</td><td>{r.name}{(() => { const c = comboOf(r.sku, r.name, combos); return c ? <><br /><small className="kh-gift">🎁 {giftText(c.gifts)}{c.source === "name" ? " (theo tên mã)" : ""}</small></> : null; })()}</td><td className="num">{r.qc ?? <span className="cc-bad">thiếu</span>}</td>
       {lines.map((l) => { const c = r.cells.find((x) => x.line === l.no), rep = r.byLine.get(l.no); return <td key={l.no} className={"num" + (c?.changed ? " kh-red" : "")}>{c ? fmt(c.qty) : "-"}{board && rep ? <><br /><small className="m">ra {fmt(rep)}</small></> : null}</td>; })}
       <td className="num"><b>{fmt(r.planned)}</b></td><td className="num">{f1(r.pallets)}</td>
       {board && <><td className="num">{fmt(r.reported)}</td><td className="num">{fmt(r.received)}</td><td className={"num " + tone(r.pct)}>{pf(r.pct)}</td><td className="num"><b>{f1(r.palletsRemaining)}</b></td></>}
@@ -59,6 +71,65 @@ function PlanTable({ plan, board }: { plan: PlanView; board?: BoardData }) {
     {b.extra.length > 0 && <><h3>Ngoài kế hoạch ca này</h3><table><thead><tr><th>Mã SP</th><th className="num">Đã ra</th><th className="num">Đã nhận</th></tr></thead>
       <tbody>{b.extra.map((x) => <tr key={x.sku}><td>{x.sku}</td><td className="num">{fmt(x.reported)}</td><td className="num">{fmt(x.received)}</td></tr>)}</tbody></table></>}
   </div>);
+}
+
+/** Các line đang chạy combo quà trong ca và quà cần chuẩn bị. */
+function ComboPanel({ plan, combos, mobile }: { plan: PlanView; combos: Map<string, ComboRow>; mobile?: boolean }) {
+  const cl = comboLines(plan, combos);
+  if (!cl.size) return null;
+  const label = (no: number) => plan.lines.find((l) => l.no === no)?.label;
+  const rows = [...cl.entries()].flatMap(([line, xs]) => xs.map((x) => ({ line, ...x })));
+  const unknown = rows.some((r) => r.info.source === "name");
+  return (<section className="card kh-combocard"><h2>🎁 Line chạy combo quà · {cl.size} line</h2>
+    {mobile ? <ul className="kh-skus">{rows.map((r) => <li key={`${r.line}-${r.sku}`}><span><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""} · {r.name}<br /><small className="kh-gift">🎁 {giftText(r.info.gifts)}</small></span>
+      <span className="num">{fmt(r.qty)} thùng{r.need.some((n) => n.qty !== null) ? <><br /><small className="m">{r.need.filter((n) => n.qty !== null).map((n) => `${fmt(n.qty!)} ${n.name}`).join(", ")}</small></> : null}</span></li>)}</ul>
+      : <div className="sc"><table><thead><tr><th>Line</th><th>Mã combo</th><th>Tên trong kế hoạch</th><th className="num">Thùng KH</th><th>Quà kèm (số quà/thùng)</th><th>Quà cần chuẩn bị</th><th>Nguồn</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={`${r.line}-${r.sku}`}><td><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""}</td><td>{r.sku}</td><td>{r.name}</td><td className="num">{fmt(r.qty)}</td>
+          <td>{r.info.gifts.map((g, i) => <div key={i}>🎁 {g.name}{g.qty ? ` × ${f1(g.qty)}` : ""}</div>)}{r.info.note ? <small className="m">{r.info.note}</small> : null}</td>
+          <td>{r.need.map((n, i) => <div key={i}>{n.qty === null ? <span className="m">chưa có số quà/thùng</span> : `${fmt(n.qty)} ${n.name}`}</div>)}</td>
+          <td>{r.info.source === "catalog" ? "Danh mục combo" : <span className="cc-warn">Đoán từ tên mã</span>}</td></tr>)}</tbody></table></div>}
+    {unknown && <p className="m">Dòng &quot;Đoán từ tên mã&quot;: chưa khai báo trong Danh mục quà combo nên chưa có số quà/thùng.</p>}
+  </section>);
+}
+
+/** Danh mục quà combo: khai báo quà và số quà mỗi thùng cho từng mã combo (quyền plan.manage). */
+function ComboCatalog({ rows, plan, onDone }: { rows: ComboRow[]; plan: PlanView | null; onDone: () => void }) {
+  const map = new Map(rows.map((r) => [r.sku, r]));
+  // Mã trong ca đang xem có dấu hiệu combo nhưng chưa khai báo.
+  const pending = (plan?.items ?? []).filter((i) => !map.has(i.sku) && comboOf(i.sku, i.name, map));
+  const blank = { sku: "", combo: true, note: "", gifts: [{ name: "", qty: "" }] };
+  const [f, setF] = useState(blank), [err, setErr] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
+  const edit = (sku: string, name = "") => {
+    const r = map.get(sku), g = r?.gifts.length ? r.gifts : comboOf(sku, name, new Map())?.gifts ?? [];
+    setF({ sku, combo: r ? r.combo : true, note: r?.note ?? "", gifts: [...g.filter((x) => !/chưa khai báo/.test(x.name)).map((x) => ({ name: x.name, qty: x.qty === null ? "" : String(x.qty) })), { name: "", qty: "" }] });
+    setErr(""); setMsg("");
+  };
+  async function save(clear = false) {
+    if (busy) return;
+    if (!f.sku.trim()) { setErr("Nhập mã combo."); return; }
+    const gifts = f.gifts.filter((g) => g.name.trim()).map((g) => ({ name: g.name.trim(), qty: g.qty.trim() === "" ? null : Number(g.qty.replace(",", ".")) }));
+    if (gifts.some((g) => g.qty !== null && (!Number.isFinite(g.qty) || g.qty <= 0))) { setErr("Số quà mỗi thùng phải là số lớn hơn 0 (hoặc bỏ trống)."); return; }
+    if (!clear && f.combo && !gifts.length) { setErr("Nhập ít nhất một món quà."); return; }
+    setBusy(true); setErr("");
+    try { await rpc("combo.set", { sku: f.sku.trim(), combo: clear ? null : f.combo, gifts: f.combo ? gifts : [], note: f.note }); setMsg(clear ? `Đã xóa khai báo mã ${f.sku}.` : `Đã lưu combo ${f.sku}.`); setF(blank); onDone(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  const setGift = (i: number, k: "name" | "qty", v: string) => { const g = f.gifts.map((x, j) => (j === i ? { ...x, [k]: v } : x)); if (i === g.length - 1 && v) g.push({ name: "", qty: "" }); setF({ ...f, gifts: g }); };
+  return (<details className="card"><summary><b>Danh mục quà combo</b> <span className="m">({rows.filter((r) => r.combo).length} combo đã khai báo{pending.length ? ` · ${pending.length} mã trong ca chưa khai báo` : ""})</span></summary>
+    {pending.length > 0 && <p className="m">Chưa khai báo: {pending.map((i) => <button key={i.sku} type="button" className="btn alt" style={{ margin: 2 }} onClick={() => edit(i.sku, i.name)}>{i.sku} · {i.name}</button>)}</p>}
+    <div className="kh-comboform">
+      <label>Mã combo <input value={f.sku} maxLength={40} onChange={(e) => setF({ ...f, sku: e.target.value })} /></label>
+      <label className="check"><input type="checkbox" checked={!f.combo} onChange={(e) => setF({ ...f, combo: !e.target.checked })} /> Không phải combo (tắt nhận diện theo tên)</label>
+      {f.combo && f.gifts.map((g, i) => <div key={i} className="row"><input placeholder={`Quà ${i + 1}`} aria-label={`Tên quà ${i + 1}`} maxLength={100} value={g.name} onChange={(e) => setGift(i, "name", e.target.value)} />
+        <input style={{ width: 110 }} inputMode="decimal" placeholder="Số quà/thùng" aria-label={`Số quà mỗi thùng ${i + 1}`} value={g.qty} onChange={(e) => setGift(i, "qty", e.target.value)} /></div>)}
+      <input placeholder="Ghi chú (không bắt buộc)" aria-label="Ghi chú combo" maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      <div className="row"><button className="btn" disabled={busy} onClick={() => save()}>Lưu combo</button>{map.has(f.sku.trim()) && <button className="btn alt" disabled={busy} onClick={() => save(true)}>Xóa khai báo</button>}</div>
+      <Err e={err} />{msg && <p className="msg ok" role="status">{msg}</p>}
+    </div>
+    {rows.length > 0 && <div className="sc"><table><thead><tr><th>Mã</th><th>Tên WMS</th><th>Quà kèm (số quà/thùng)</th><th>Ghi chú</th><th>Cập nhật</th><th /></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.sku}><td>{r.sku}</td><td>{r.name ?? <span className="m">chưa có trong danh mục</span>}</td><td>{r.combo ? giftText(r.gifts) : <span className="m">Không phải combo</span>}</td><td>{r.note}</td><td className="m">{r.set_by} · {r.set_at ? dt(r.set_at) : ""}</td>
+        <td><button type="button" className="btn alt" onClick={() => edit(r.sku)}>Sửa</button></td></tr>)}</tbody></table></div>}
+  </details>);
 }
 
 function Kpis({ plan, board }: { plan: PlanView; board: BoardData }) {
@@ -203,13 +274,13 @@ function Report({ board, onDone, collapsed = false }: { board: BoardData; onDone
 }
 
 /** Thẻ từng line cho điện thoại: thùng, pallet, các mã chạy line, số đỏ là số điều chỉnh. */
-function LineCards({ plan, board }: { plan: PlanView; board: BoardData }) {
-  const m = lineTotals(plan);
-  return (<div className="g">{plan.lines.map((l) => { const x = m.get(l.no)!; return (<section key={l.no} className={"card kh-line" + (l.flagged ? " kh-flagcard" : "") + (board.open.some((s) => s.line === l.no) ? " kh-stopcard" : "")}>
-    <h3 style={{ margin: "0 0 6px" }}>Line {l.no} {l.label && <span className="cc-pill">{l.label}</span>} <span className="m" style={{ float: "right" }}>{x.qty ? `${fmt(x.qty)} thùng · ${f1(x.pallets)} pallet` : ""}</span></h3>
+function LineCards({ plan, board, combos }: { plan: PlanView; board: BoardData; combos: Map<string, ComboRow> }) {
+  const m = lineTotals(plan), cl = comboLines(plan, combos);
+  return (<div className="g">{plan.lines.map((l) => { const x = m.get(l.no)!; return (<section key={l.no} className={"card kh-line" + (l.flagged ? " kh-flagcard" : "") + (board.open.some((s) => s.line === l.no) ? " kh-stopcard" : "") + (cl.has(l.no) ? " kh-combocard" : "")}>
+    <h3 style={{ margin: "0 0 6px" }}>Line {l.no} {l.label && <span className="cc-pill">{l.label}</span>}{cl.has(l.no) && <span className="cc-pill kh-combopill">🎁 Combo quà</span>} <span className="m" style={{ float: "right" }}>{x.qty ? `${fmt(x.qty)} thùng · ${f1(x.pallets)} pallet` : ""}</span></h3>
     {x.qty > 0 && (() => { const t = lineTime(board, l.no); return <p className={"m" + (t.stopped ? " kh-red" : "")}>{t.stopped ? `ĐANG DỪNG từ ${dt(t.stopped.stopped_at)} · ` : ""}Đã chạy {hmin(t.runMin)} / {hmin(t.plannedMin)}{t.downMin ? ` · dừng ${t.downMin} phút` : ""}</p>; })()}
     {!x.qty ? <p className="m">Không chạy ca này.</p> : <ul className="kh-skus">{x.skus.map((s) => { const rep = board.reported.find((r) => r.sku === s.sku && r.line === l.no)?.qty; return <li key={s.sku}>
-      <span>{s.name}<br /><small className="m">{s.sku}</small></span><span className={"num" + (s.changed ? " kh-red" : "")}>{fmt(s.qty)}<br /><small className="m">{s.pallets === null ? "thiếu QC" : `${f1(s.pallets)} pl`}{rep ? ` · ra ${fmt(rep)}` : ""}</small></span></li>; })}</ul>}
+      <span>{s.name}<br /><small className="m">{s.sku}</small>{(() => { const c = cl.get(l.no)?.find((x) => x.sku === s.sku); return c ? <><br /><small className="kh-gift">🎁 {giftText(c.info.gifts)}</small></> : null; })()}</span><span className={"num" + (s.changed ? " kh-red" : "")}>{fmt(s.qty)}<br /><small className="m">{s.pallets === null ? "thiếu QC" : `${f1(s.pallets)} pl`}{rep ? ` · ra ${fmt(rep)}` : ""}</small></span></li>; })}</ul>}
   </section>); })}</div>);
 }
 
@@ -330,6 +401,7 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
   const [day, setDay] = useState(""), [no, setNo] = useState<1 | 2>(1);
   useEffect(() => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); }, []);
   const { data, error, reload, changed, clearChanged } = useBoard(day, no);
+  const combos = useCombos();
   const plan = data && data.day === day && data.no === no ? data.plan : null;
   const now = () => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); };
   return (<div className={"cc kh" + (mobile ? " kh-m" : "")}>
@@ -348,10 +420,12 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
       <p className="m">Phiên bản {plan.version} · phát hành {plan.published_by} lúc {dt(plan.published_at!)} · {plan.file} · tự cập nhật mỗi 15 giây. Đã nhận = phiếu cất hàng nhà máy trong ca {no} ({SHIFT_LABEL[no]}, mọi kho).</p>
       <Kpis plan={plan} board={data} />
       {data.can.stop && <StopLine board={data} onDone={reload} />}
-      {mobile ? <>{data.can.report && <Report board={data} onDone={reload} collapsed />}<LineCards plan={plan} board={data} /><SkuProgress plan={plan} board={data} /></>
-        : <><section className="card"><PlanTable plan={plan} board={data} /></section><LineTimes plan={plan} board={data} onDone={reload} />{data.can.report && <Report board={data} onDone={reload} />}</>}
+      <ComboPanel plan={plan} combos={combos.map} mobile={mobile} />
+      {mobile ? <>{data.can.report && <Report board={data} onDone={reload} collapsed />}<LineCards plan={plan} board={data} combos={combos.map} /><SkuProgress plan={plan} board={data} /></>
+        : <><section className="card"><PlanTable plan={plan} board={data} combos={combos.map} /></section><LineTimes plan={plan} board={data} onDone={reload} />{data.can.report && <Report board={data} onDone={reload} />}</>}
     </>}
     {data && !plan && data.can.stop && <StopLine board={data} onDone={reload} />}
+    {data && !mobile && data.can.manage && <ComboCatalog rows={combos.rows} plan={plan} onDone={combos.reload} />}
     {!mobile && day && <Versions day={day} />}
   </div>);
 }
