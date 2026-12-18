@@ -314,7 +314,7 @@ function Editor({ day, no, plan, drafts, combos, onSaved }: { day: string; no: 1
         <tfoot><tr><th colSpan={3}>Tổng ca</th>{lines.map((l) => <th key={l.no} className="num">{fmt(lineSum(l.no))}</th>)}<th className="num">{fmt(total)}</th><th className="num">{f1(pallets)}</th><th /></tr></tfoot></table></div>
       <h3>Quà khuyến mãi <span className="m">(nhập tay số quà của từng line trong ca này; ca không chạy combo thì để trống)</span></h3>
       <datalist id="kh-gift-names">{giftNames.map((n) => <option key={n} value={n} />)}</datalist>
-      <div className="sc"><table className="kh-table kh-edit-t"><thead><tr><th>Tên quà</th><th>Combo / thùng đóng</th>{lines.map((l) => <th key={l.no} className="num">L{l.no}</th>)}<th className="num">Tổng quà</th><th /></tr></thead>
+      <div className="sc"><table className="kh-table kh-edit-t"><thead><tr><th>Tên quà</th><th>Thùng đóng</th>{lines.map((l) => <th key={l.no} className="num">L{l.no}</th>)}<th className="num">Tổng quà</th><th /></tr></thead>
         <tbody>{gifts.map((g, i) => <tr key={i}>
           <td><input list="kh-gift-names" placeholder="Tên quà" aria-label={`Tên quà ${i + 1}`} maxLength={100} value={g.name} onChange={(e) => setGifts(gifts.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></td>
           <td><input placeholder="Ví dụ: 6TH + Bình giữ nhiệt" aria-label={`Combo quà ${i + 1}`} maxLength={100} value={g.combo} onChange={(e) => setGifts(gifts.map((x, j) => (j === i ? { ...x, combo: e.target.value } : x)))} /></td>
