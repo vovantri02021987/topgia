@@ -174,3 +174,18 @@ main:has(.plfit){max-width:2200px;padding-top:8px;padding-bottom:10px}
 .kh-up{padding:10px 14px}.kh-up .cc-drop{padding:8px;margin-top:6px}.kh-up .cc-drop b{font-size:14px}
 .kh-fold>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}.kh-fold>summary::-webkit-details-marker{display:none}.kh-fold>summary h2{margin:0}
 .kh-fold-btn::before{content:"Thu gọn ▲"}.kh-fold:not([open]) .kh-fold-btn::before{content:"Mở rộng ▼"}
+
+.logout .lo-i{display:none}
+/* Điện thoại (≤700 px): thu gọn tối đa phần đầu trang để dành chỗ cho thao tác. Một hàng logo + kho + đăng xuất, hai hàng thẻ cuộn ngang; thanh tiêu đề không cố định. */
+@media screen and (max-width:700px){
+header{position:static;padding:6px 10px;padding-right:62px;min-height:0;gap:4px 8px}header::after{bottom:-2px;height:2px}
+header .brand small{display:none}header select{min-height:38px;padding:0 8px;font-size:15px;max-width:122px}.logout .lo-t{display:none}.logout .lo-i{display:block}header .logout{min-width:38px;padding:0}
+header .row{gap:6px}header .btn{min-height:36px;padding:0 12px;font-size:14px}header .m{display:none}
+header.office .who{order:1;margin-left:auto}header.office nav:not(.sub){order:2}header.office nav.sub{order:3}
+header nav,header.office nav.sub{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -10px;padding:0 10px;gap:2px}header nav::-webkit-scrollbar{display:none}
+header nav a,header.office nav:not(.sub) a{flex:none;padding:6px 11px;font-size:15px;white-space:nowrap}header.office nav.sub{border-top:0;padding-top:0}header.office nav.sub a{padding:5px 10px;font-size:14px}
+main{padding:8px 10px}h1{font-size:17px;margin:0 0 8px}h2{margin:0 0 6px}.card{padding:10px;margin-bottom:8px;border-radius:10px}.row{margin-bottom:8px}
+.kh-sticky{position:static;padding:0 0 6px}.kh-bar-top{gap:8px}.kh-bar-top h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.kh-bar-top .btn{flex:none;padding:8px 12px;font-size:14px}
+.cc-pick{gap:6px;margin-bottom:4px}.cc-pick label{display:flex;align-items:center;gap:6px;flex:1 1 150px;font-size:14px}.cc-pick label input,.cc-pick label select{flex:1;min-width:0;min-height:40px}.cc-pick .btn{padding:8px 12px;font-size:14px}
+.pda{padding:8px}.tabs nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px;margin:0 -8px 8px;padding:0 8px;scroll-snap-type:x proximity}.tabs nav::-webkit-scrollbar{display:none}.tabs nav a{flex:none;min-height:44px;padding:0 14px;white-space:nowrap;scroll-snap-align:center}
+}
