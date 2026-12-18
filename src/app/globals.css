@@ -168,3 +168,9 @@ main:has(.plfit){max-width:2200px;padding-top:8px;padding-bottom:10px}
 .kh-comboform{display:grid;gap:6px;margin:8px 0 12px;max-width:560px}.kh-comboform .row{gap:6px}
 .kh-edit-t input{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card,#fff);color:inherit;min-width:0}.kh-edit-t input.n{width:68px;text-align:right}.kh-edit-t td:nth-child(2){min-width:200px}
 .kh-edit-t input.kh-red{color:#c82828;font-weight:700;border-color:#c82828}.kh-pick{display:grid;gap:4px;max-width:520px;margin:8px 0}.kh-hits{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:4px;max-width:720px}.kh-hits .btn{width:100%;text-align:left}
+.kh-bar{margin-bottom:10px}
+.kh-sticky{position:sticky;top:0;z-index:30;background:var(--bg,#fff);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.kh-bar-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.kh-bar-top h1{margin:0}
+.kh-up{padding:10px 14px}.kh-up .cc-drop{padding:8px;margin-top:6px}.kh-up .cc-drop b{font-size:14px}
+.kh-fold>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}.kh-fold>summary::-webkit-details-marker{display:none}.kh-fold>summary h2{margin:0}
+.kh-fold-btn::before{content:"Thu gọn ▲"}.kh-fold:not([open]) .kh-fold-btn::before{content:"Mở rộng ▼"}
