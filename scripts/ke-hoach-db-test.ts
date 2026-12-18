@@ -165,6 +165,15 @@ try {
   assert.ok(!(await call("fn_combo_list", [staff])).some((r: { sku: string }) => r.sku === "ZZ-NOT"), "xóa khai báo"); n++;
   assert.ok((await call("fn_audit_list", [admin, 1, planner, null, null, null])).rows.some((r: { action: string }) => r.action === "COMBO_GIFTS"), "ghi nhật ký combo"); n++;
 
+  // Quà ghi trong file kế hoạch: lưu theo bản nháp, trả về trong bản kế hoạch
+  const gp = await call("fn_plan_save", [planner, plan(tmr, 1, [{ sku: "ZZ-PLAN-Q", qc: 30, cells: [{ line: 8, qty: 2496 }] }]), "g.xlsx"]);
+  await call("fn_plan_gifts", [planner, gp.id, j([{ name: "Ly thủy tinh", combo: "6TH + Bình", cells: [{ line: 8, qty: 2000 }] }, { name: " ", combo: null, cells: [{ line: 8, qty: 1 }] }, { name: "Lì xì", combo: null, cells: [] }])]);
+  assert.deepEqual((await call("fn_plan_get", [staff, gp.id])).gifts, [{ name: "Ly thủy tinh", combo: "6TH + Bình", cells: [{ line: 8, qty: 2000 }] }], "bỏ dòng trống / không có số"); n++;
+  await fails("fn_plan_gifts", [staff, gp.id, j([])], /quyền/);
+  await fails("fn_plan_gifts", [planner, gp.id, j([{ name: "x", combo: null, cells: [{ line: 8, qty: 0 }] }])], /không hợp lệ/);
+  await call("fn_plan_publish", [planner, gp.id, j(keys(gp))]);
+  await fails("fn_plan_gifts", [planner, gp.id, j([])], /bản nháp/);
+
   const au = await call("fn_audit_list", [admin, 1, planner, null, null, null]);
   assert.ok(au.rows.some((r: { action: string }) => r.action === "PLAN_PUBLISH") && au.rows.some((r: { action: string }) => r.action === "PLAN_UPLOAD"), "ghi nhật ký"); n++;
   console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất`);

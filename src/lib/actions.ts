@@ -84,7 +84,14 @@ export const actions: Record<string, ReturnType<typeof act>> = {
     items: z.array(z.object({ sku: z.string().trim().min(1).max(40), name: z.string().max(200), qc: z.number().int().min(1).max(100000).nullable(), total: z.number().min(0).max(1e8).nullable(),
       cells: z.array(z.object({ line: z.number().int().min(1).max(99), qty: z.number().int().min(1).max(10_000_000), red: z.boolean() })).max(99) })).min(1).max(500),
     warnings: z.array(z.object({ key: z.string().max(120), code: z.string().max(40), message: z.string().max(300) })).max(300),
-  }) }), (me, i) => call("fn_plan_save", [me, JSON.stringify(i.plan), i.file])),
+    gifts: z.array(z.object({ name: z.string().trim().max(100), combo: z.string().trim().max(100).nullable(),
+      cells: z.array(z.object({ line: z.number().int().min(1).max(99), qty: z.number().int().min(1).max(10_000_000) })).max(99) })).max(30).default([]),
+  }) }), async (me, i) => {
+    const { gifts, ...plan } = i.plan;
+    const r = await call<{ id: number }>("fn_plan_save", [me, JSON.stringify(plan), i.file]);
+    if (gifts.length) await call("fn_plan_gifts", [me, r.id, JSON.stringify(gifts)]);
+    return r;
+  }),
   "plan.publish": act(z.object({ id: z.number().int().positive(), ack: z.array(z.string().max(120)).max(400) }), (me, i) => call("fn_plan_publish", [me, i.id, JSON.stringify(i.ack)])),
   "output.report": act(z.object({ day, no: shiftNo, sku: code, line: z.number().int().min(1).max(99), qty: z.number().int().min(-1_000_000).max(1_000_000).refine((v) => v !== 0),
     note: z.string().trim().max(300).default(""), requestId: z.uuid() }), (me, i) => call("fn_output_report", [me, i.day, i.no, i.sku, i.line, i.qty, i.note, i.requestId])),

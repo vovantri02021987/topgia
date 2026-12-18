@@ -81,13 +81,13 @@ function ComboPanel({ plan, combos, mobile }: { plan: PlanView; combos: Map<stri
   const rows = [...cl.entries()].flatMap(([line, xs]) => xs.map((x) => ({ line, ...x })));
   const unknown = rows.some((r) => r.info.source === "name");
   return (<section className="card kh-combocard"><h2>🎁 Line chạy combo quà · {cl.size} line</h2>
-    {mobile ? <ul className="kh-skus">{rows.map((r) => <li key={`${r.line}-${r.sku}`}><span><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""} · {r.name}<br /><small className="kh-gift">🎁 {giftText(r.info.gifts)}</small></span>
-      <span className="num">{fmt(r.qty)} thùng{r.need.some((n) => n.qty !== null) ? <><br /><small className="m">{r.need.filter((n) => n.qty !== null).map((n) => `${fmt(n.qty!)} ${n.name}`).join(", ")}</small></> : null}</span></li>)}</ul>
-      : <div className="sc"><table><thead><tr><th>Line</th><th>Mã combo</th><th>Tên trong kế hoạch</th><th className="num">Thùng KH</th><th>Quà kèm (số quà/thùng)</th><th>Quà cần chuẩn bị</th><th>Nguồn</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={`${r.line}-${r.sku}`}><td><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""}</td><td>{r.sku}</td><td>{r.name}</td><td className="num">{fmt(r.qty)}</td>
+    {mobile ? <ul className="kh-skus">{rows.map((r, k) => <li key={`${r.line}-${r.sku}-${k}`}><span><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""} · {r.name}<br /><small className="kh-gift">🎁 {giftText(r.info.gifts)}</small></span>
+      <span className="num">{r.qty !== null ? `${fmt(r.qty)} thùng` : ""}{r.need.some((n) => n.qty !== null) ? <><br /><small className="m">{r.need.filter((n) => n.qty !== null).map((n) => `${fmt(n.qty!)} ${n.name}`).join(", ")}</small></> : null}</span></li>)}</ul>
+      : <div className="sc"><table><thead><tr><th>Line</th><th>Mã combo</th><th>Combo</th><th className="num">Thùng KH</th><th>Quà kèm (số quà/thùng)</th><th>Quà cần chuẩn bị</th><th>Nguồn</th></tr></thead>
+        <tbody>{rows.map((r, k) => <tr key={`${r.line}-${r.sku}-${k}`}><td><b>L{r.line}</b>{label(r.line) ? ` ${label(r.line)}` : ""}</td><td>{r.sku || <span className="m">theo file</span>}</td><td>{r.name}</td><td className="num">{r.qty !== null ? fmt(r.qty) : "-"}</td>
           <td>{r.info.gifts.map((g, i) => <div key={i}>🎁 {g.name}{g.qty ? ` × ${f1(g.qty)}` : ""}</div>)}{r.info.note ? <small className="m">{r.info.note}</small> : null}</td>
           <td>{r.need.map((n, i) => <div key={i}>{n.qty === null ? <span className="m">chưa có số quà/thùng</span> : `${fmt(n.qty)} ${n.name}`}</div>)}</td>
-          <td>{r.info.source === "catalog" ? "Danh mục combo" : <span className="cc-warn">Đoán từ tên mã</span>}</td></tr>)}</tbody></table></div>}
+          <td>{r.info.source === "file" ? "File kế hoạch" : r.info.source === "catalog" ? "Danh mục combo" : <span className="cc-warn">Đoán từ tên mã</span>}</td></tr>)}</tbody></table></div>}
     {unknown && <p className="m">Dòng &quot;Đoán từ tên mã&quot;: chưa khai báo trong Danh mục quà combo nên chưa có số quà/thùng.</p>}
   </section>);
 }
@@ -214,7 +214,7 @@ function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublis
       <p><b>{file}</b>{sheets.length > 1 ? <> · trang <b>{book.sheet}</b></> : null} · ngày {dmy(book.plans[0].day)}</p>
       {book.plans.map((p) => { const t = planTotals(p.items); return <label key={p.no} className="check">
         <input type="checkbox" disabled={!p.items.length} checked={pick.has(p.no)} onChange={(e) => { const s = new Set(pick); if (e.target.checked) s.add(p.no); else s.delete(p.no); setPick(s); }} />{" "}
-        <b>Ca {p.no}</b> ({SHIFT_LABEL[p.no]}): {p.items.length ? `${p.items.length} mã · ${fmt(t.qty)} thùng · ${f1(t.pallets)} pallet · ${new Set(p.items.flatMap((i) => i.cells.map((c) => c.line))).size} line chạy${p.warnings.length ? ` · ${p.warnings.length} cảnh báo` : ""}` : "không có số thùng"}</label>; })}
+        <b>Ca {p.no}</b> ({SHIFT_LABEL[p.no]}): {p.items.length ? `${p.items.length} mã · ${fmt(t.qty)} thùng · ${f1(t.pallets)} pallet · ${new Set(p.items.flatMap((i) => i.cells.map((c) => c.line))).size} line chạy${p.gifts.length ? ` · ${p.gifts.length} dòng quà khuyến mãi` : ""}${p.warnings.length ? ` · ${p.warnings.length} cảnh báo` : ""}` : "không có số thùng"}</label>; })}
       <button className="btn" disabled={busy || !pick.size} onClick={save}>Lưu bản nháp và kiểm tra ({pick.size} ca)</button></div>}
     {saved.length > 0 && <div style={{ marginTop: 10 }}>
       {saved.map((s, i) => <div key={s.draft.id} style={{ marginBottom: 14 }}>
@@ -222,6 +222,7 @@ function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublis
         {warns[i].length ? <fieldset className="kh-warn"><legend>Xác nhận {warns[i].length} cảnh báo của ca {s.draft.no}</legend>
           {warns[i].map((w) => { const id = k(s.draft.id, w.key); return <label key={id} className="check"><input type="checkbox" checked={ack.has(id)} onChange={(e) => { const x = new Set(ack); if (e.target.checked) x.add(id); else x.delete(id); setAck(x); }} /> {w.message}</label>; })}
         </fieldset> : <p className="msg ok">Ca {s.draft.no}: không có cảnh báo.</p>}
+        {!!s.draft.gifts?.length && <ComboPanel plan={s.draft} combos={NO_COMBOS} />}
         <details><summary>Xem bảng ca {s.draft.no}</summary><PlanTable plan={s.draft} /></details>
       </div>)}
       {all.length > 0 && <button type="button" className="btn alt" onClick={() => setAck(new Set(all))}>Đã xem, xác nhận tất cả cảnh báo</button>}{" "}
@@ -278,6 +279,7 @@ function LineCards({ plan, board, combos }: { plan: PlanView; board: BoardData; 
   const m = lineTotals(plan), cl = comboLines(plan, combos);
   return (<div className="g">{plan.lines.map((l) => { const x = m.get(l.no)!; return (<section key={l.no} className={"card kh-line" + (l.flagged ? " kh-flagcard" : "") + (board.open.some((s) => s.line === l.no) ? " kh-stopcard" : "") + (cl.has(l.no) ? " kh-combocard" : "")}>
     <h3 style={{ margin: "0 0 6px" }}>Line {l.no} {l.label && <span className="cc-pill">{l.label}</span>}{cl.has(l.no) && <span className="cc-pill kh-combopill">🎁 Combo quà</span>} <span className="m" style={{ float: "right" }}>{x.qty ? `${fmt(x.qty)} thùng · ${f1(x.pallets)} pallet` : ""}</span></h3>
+    {cl.get(l.no)?.filter((c) => c.info.source === "file").map((c, i) => <p key={i} className="kh-gift">🎁 {c.name}: {c.need.map((n) => `${n.qty === null ? "" : fmt(n.qty) + " "}${n.name}`).join(" + ")}</p>)}
     {x.qty > 0 && (() => { const t = lineTime(board, l.no); return <p className={"m" + (t.stopped ? " kh-red" : "")}>{t.stopped ? `ĐANG DỪNG từ ${dt(t.stopped.stopped_at)} · ` : ""}Đã chạy {hmin(t.runMin)} / {hmin(t.plannedMin)}{t.downMin ? ` · dừng ${t.downMin} phút` : ""}</p>; })()}
     {!x.qty ? <p className="m">Không chạy ca này.</p> : <ul className="kh-skus">{x.skus.map((s) => { const rep = board.reported.find((r) => r.sku === s.sku && r.line === l.no)?.qty; return <li key={s.sku}>
       <span>{s.name}<br /><small className="m">{s.sku}</small>{(() => { const c = cl.get(l.no)?.find((x) => x.sku === s.sku); return c ? <><br /><small className="kh-gift">🎁 {giftText(c.info.gifts)}</small></> : null; })()}</span><span className={"num" + (s.changed ? " kh-red" : "")}>{fmt(s.qty)}<br /><small className="m">{s.pallets === null ? "thiếu QC" : `${f1(s.pallets)} pl`}{rep ? ` · ra ${fmt(rep)}` : ""}</small></span></li>; })}</ul>}

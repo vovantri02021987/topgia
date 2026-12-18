@@ -6,7 +6,8 @@ export type PlanItem = { sku: string; name: string; qc: number | null; total: nu
 export type PlanLine = { no: number; label: string | null; flagged: boolean };
 export type WarnCode = "MISSING_QC" | "FRACTIONAL_PALLET" | "DUPLICATE_CELL" | "SKU_NUMERIC" | "BAD_CELL" | "BAD_ROW" | "HIDDEN_ROW" | "SHEET_DATE" | "UNKNOWN_SKU" | "ALREADY_PUBLISHED" | "LATE_UPLOAD";
 export type Warning = { key: string; code: WarnCode; message: string };
-export type ParsedPlan = { day: string; no: 1 | 2; lines: PlanLine[]; items: PlanItem[]; warnings: Warning[] };
+export type PlanGift = { name: string; combo: string | null; cells: { line: number; qty: number }[] };
+export type ParsedPlan = { day: string; no: 1 | 2; lines: PlanLine[]; items: PlanItem[]; warnings: Warning[]; gifts: PlanGift[] };
 export type PlanErrorCode = "BAD_FILE" | "NO_LINE_HEADER" | "NO_DATE" | "NO_SHIFT" | "BAD_SHIFT" | "NO_ITEMS" | "NEGATIVE_QTY" | "BAD_QTY";
 export class PlanError extends Error {
   constructor(public code: PlanErrorCode, message: string) { super(message); this.name = "PlanError"; }
@@ -167,10 +168,10 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
   const qcCol = find(/^QC/), totalCol = heads.find(([c, t]) => /^T[ỔO]NG/.test(t) && c > firstLine)?.[0];
   const allLineCols = groups.flatMap((g) => [...g.keys()]);
 
-  type Acc = { lines: PlanLine[]; items: Map<string, PlanItem>; warnings: Map<string, Warning> };
+  type Acc = { lines: PlanLine[]; items: Map<string, PlanItem>; warnings: Map<string, Warning>; gifts: PlanGift[] };
   const acc: Acc[] = groups.map((g) => ({
     lines: [...g.entries()].sort((a, b) => a[1] - b[1]).map(([c, no]) => ({ no, label: null, flagged: sh.yellow[sh.rows.get(head)!.get(c)!.s] ?? false })),
-    items: new Map(), warnings: new Map(),
+    items: new Map(), warnings: new Map(), gifts: [],
   }));
   const warnAt = (a: Acc, code: WarnCode, sku: string, line: number | "", message: string) => { const key = `${code}:${sku}:${line}`; if (!a.warnings.has(key)) a.warnings.set(key, { key, code, message }); };
   const warnAll = (code: WarnCode, sku: string, line: number | "", message: string) => acc.forEach((a) => warnAt(a, code, sku, line, message));
@@ -187,7 +188,7 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
     const m = sh.merges.find((x) => r > x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2);
     return m ? sh.rows.get(m.r1)?.get(m.c1) : own;
   };
-  let seen = 0;
+  let seen = 0, labelRow = -1;
   for (const r of rowNos.filter((x) => x > head)) {
     const row = sh.rows.get(r)!, sv = at(r, skuCol)?.v ?? null;
     let sku = typeof sv === "string" ? sv.trim() : "";
@@ -199,6 +200,7 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
         const txt = allLineCols.map((c) => norm(row.get(c)?.v ?? null)).filter((t) => t && cellQty(t) === "bad");
         if (txt.length * 3 >= allLineCols.length) {
           groups.forEach((g, i) => { for (const [c, no] of g) { const t = norm(row.get(c)?.v ?? null); if (t && cellQty(t) === "bad") acc[i].lines.find((l) => l.no === no)!.label = t.slice(0, 40); } });
+          labelRow = r;
           break;
         }
       }
@@ -237,6 +239,18 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
       }
     });
   }
+  // Quà khuyến mãi dưới dòng nhãn line: dòng không ẩn có tên quà (cột tên), cột kế tiếp là tổng số quà và bằng tổng các ô line,
+  // cột sau nữa là combo (có thể gộp nhiều dòng). Dòng định mức, ghi chú, bảng tính phụ không khớp tổng nên không bị lấy nhầm.
+  if (labelRow > 0) for (const r of rowNos.filter((x) => x > labelRow && !sh.hidden.has(x))) {
+    const row = sh.rows.get(r)!, name = norm(row.get(nameCol)?.v ?? null), tot = cellQty(row.get(nameCol + 1)?.v ?? null);
+    if (!name || SKU_RE.test(name) || cellQty(name) !== "bad" || typeof tot !== "number" || tot <= 0) continue;
+    const per = groups.map((g) => [...g.entries()].flatMap(([c, no]) => { const q = cellQty(row.get(c)?.v ?? null); return typeof q === "number" && q > 0 ? [{ line: no, qty: Math.round(q) }] : []; }).sort((a, b) => a.line - b.line));
+    const sum = per.flat().reduce((s, x) => s + x.qty, 0);
+    if (!sum || Math.abs(sum - tot) > 0.5) continue;
+    const mg = sh.merges.find((x) => r >= x.r1 && r <= x.r2 && x.c1 <= nameCol + 2 && x.c2 >= nameCol + 2);
+    const combo = norm((mg ? sh.rows.get(mg.r1)?.get(mg.c1) : row.get(nameCol + 2))?.v ?? null) || null;
+    per.forEach((cells, i) => { if (cells.length) acc[i].gifts.push({ name: name.slice(0, 100), combo: combo && cellQty(combo) === "bad" ? combo.slice(0, 100) : null, cells }); });
+  }
   if (!seen) throw new PlanError("NO_ITEMS", `Không có dòng mã hàng nào dưới dòng tiêu đề${where}.`);
   // Hai ca cùng trang: tổng ngày tính lại từ số các ô (cột Tổng trong file có thể không cộng đủ các line của ca 2).
   if (groups.length > 1) {
@@ -250,7 +264,7 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
       if (it.qc === null) warnAt(a, "MISSING_QC", it.sku, "", `Mã ${it.sku} chưa có QC pallet (thùng/pallet; file để trống, 0 hoặc 1), không tính được số pallet. Line ${it.cells.map((c) => c.line).join(", ")}.`);
       else for (const c of it.cells) if (c.qty % it.qc) warnAt(a, "FRACTIONAL_PALLET", it.sku, c.line, `Line ${c.line} mã ${it.sku}: ${c.qty} thùng / ${it.qc} = ${Math.round((c.qty / it.qc) * 10) / 10} pallet, có pallet lẻ.`);
     }
-    return { day, no: shifts[i] === 1 ? 1 : 2, lines: a.lines, items: [...a.items.values()], warnings: [...a.warnings.values()] };
+    return { day, no: shifts[i] === 1 ? 1 : 2, lines: a.lines, items: [...a.items.values()], warnings: [...a.warnings.values()], gifts: a.gifts };
   }).sort((x, y) => x.no - y.no);
   if (plans.every((p) => !p.items.length)) throw new PlanError("NO_ITEMS", `Trang${where ? ` "${sh.name}"` : ""} không có ô số thùng nào ở các line.`);
   return { sheet: sh.name, sheets: sh.names, plans };
@@ -271,7 +285,7 @@ export function planTotals(items: { qc: number | null; cells: { qty: number }[] 
 // ---------- Ghép kế hoạch với thực tế ----------
 export type ShownCell = PlanCell & { changed: boolean };
 export type PlanView = {
-  id: number; day: string; no: 1 | 2; version: number; status: "DRAFT" | "PUBLISHED" | "SUPERSEDED"; file: string | null; lines: PlanLine[]; warnings: Warning[];
+  id: number; day: string; no: 1 | 2; version: number; status: "DRAFT" | "PUBLISHED" | "SUPERSEDED"; file: string | null; lines: PlanLine[]; warnings: Warning[]; gifts?: PlanGift[];
   uploaded_by: string; uploaded_at: string; published_by: string | null; published_at: string | null;
   items: { sku: string; name: string; known: boolean; qc: number | null; total: number | null; cells: ShownCell[] }[];
 };
@@ -360,7 +374,7 @@ export function lineTotals(plan: PlanView) {
 // ---------- Combo quà ----------
 export type Gift = { name: string; qty: number | null };
 export type ComboRow = { sku: string; combo: boolean; gifts: Gift[]; note: string | null; name?: string | null; set_by?: string; set_at?: string };
-export type ComboInfo = { gifts: Gift[]; note: string | null; source: "catalog" | "name" };
+export type ComboInfo = { gifts: Gift[]; note: string | null; source: "catalog" | "name" | "file" };
 const COMBO_WORDS = /\+|quà|tặng|kèm|combo/i;
 /** Quà đoán từ tên mã trong file: các phần sau dấu "+", bỏ ngoặc và chữ "quà" đứng đầu; chỉ ghi "quà" thì chưa rõ loại. */
 export function giftsFromName(name: string): Gift[] {
@@ -375,13 +389,23 @@ export function comboOf(sku: string, name: string, catalog: Map<string, ComboRow
   const g = giftsFromName(name);
   return g.length ? { gifts: g, note: null, source: "name" } : null;
 }
-/** Các line đang chạy combo trong ca: line → [{mã, tên, thùng, quà, số quà cần}]. */
+/** Các line đang chạy combo trong ca: line → [{mã, tên, thùng, quà, số quà cần}].
+ * Line có quà ghi trong file kế hoạch thì lấy theo file (đúng số quà của ca); line khác lấy theo danh mục combo hoặc đoán từ tên mã. */
 export function comboLines(plan: PlanView, catalog: Map<string, ComboRow>) {
-  const m = new Map<number, { sku: string; name: string; qty: number; info: ComboInfo; need: { name: string; qty: number | null }[] }[]>();
+  type Row = { sku: string; name: string; qty: number | null; info: ComboInfo; need: { name: string; qty: number | null }[] };
+  const m = new Map<number, Row[]>();
+  const fileLines = new Set((plan.gifts ?? []).flatMap((g) => g.cells.map((c) => c.line)));
+  for (const g of plan.gifts ?? []) for (const c of g.cells) {
+    const arr = m.get(c.line) ?? []; m.set(c.line, arr);
+    const key = g.combo ?? "", ex = arr.find((x) => x.info.source === "file" && x.name === (key || "Quà theo kế hoạch"));
+    if (ex) { ex.info.gifts.push({ name: g.name, qty: null }); ex.need.push({ name: g.name, qty: c.qty }); }
+    else arr.push({ sku: "", name: key || "Quà theo kế hoạch", qty: null, info: { gifts: [{ name: g.name, qty: null }], note: null, source: "file" }, need: [{ name: g.name, qty: c.qty }] });
+  }
   for (const it of plan.items) {
     const info = comboOf(it.sku, it.name, catalog);
     if (!info) continue;
     for (const c of it.cells) {
+      if (fileLines.has(c.line)) continue;
       const arr = m.get(c.line) ?? []; m.set(c.line, arr);
       arr.push({ sku: it.sku, name: it.name, qty: c.qty, info, need: info.gifts.map((g) => ({ name: g.name, qty: g.qty === null ? null : Math.ceil(g.qty * c.qty) })) });
     }
