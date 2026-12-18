@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dmy, dt, fmt, rpc } from "@/components/api";
 import { Err } from "@/components/ui";
+import type { SkuHit } from "@/components/ops/SkuName";
 import { nowVN } from "@/lib/chot-ca";
-import { buildBoard, comboLines, comboOf, type ComboRow, type Gift, currentPlanShift, hmin, lineTime, lineTotals, parsePlans, PlanError, planTotals, planWindow, readSheet, type ParsedBook, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
+import { buildBoard, comboLines, comboOf, type ComboRow, editWarnings, type Gift, currentPlanShift, hmin, lineTime, lineTotals, parsePlans, PlanError, type PlanLine, planTotals, planWindow, readSheet, type ParsedBook, SHIFT_LABEL, STOP_REASONS, type BoardData, type LineStop, type PlanView, type StopReason, type Warning } from "@/lib/ke-hoach";
 
 const f1 = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
 const pf = (n: number | null) => (n === null ? "–" : `${Math.round(n * 100)}%`);
@@ -142,45 +143,11 @@ function Kpis({ plan, board }: { plan: PlanView; board: BoardData }) {
   </div>);
 }
 
-/** Tải file kế hoạch: đọc ngay trên máy (một trang có thể chứa cả CA 1 và CA 2), lưu bản nháp từng ca, xác nhận cảnh báo, phát hành. */
-function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublished: (day: string, no: 1 | 2) => void }) {
-  const [buf, setBuf] = useState<ArrayBuffer | null>(null), [file, setFile] = useState(""), [book, setBook] = useState<ParsedBook | null>(null), [sheets, setSheets] = useState<string[]>([]), [sheet, setSheet] = useState("");
-  const [pick, setPick] = useState<Set<number>>(new Set()), [saved, setSaved] = useState<{ draft: PlanView; warnings: Warning[] }[]>([]);
-  const [ack, setAck] = useState<Set<string>>(new Set()), [err, setErr] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
-  async function read(b: ArrayBuffer, name?: string) {
-    setErr(""); setBook(null); setSaved([]); setAck(new Set());
-    try {
-      const r = await parsePlans(b, name);
-      setBook(r); setSheets(r.sheets); setSheet(r.sheet); setPick(new Set(r.plans.filter((p) => p.items.length).map((p) => p.no)));
-    } catch (e) {
-      setErr(e instanceof PlanError ? e.message : "Không đọc được file: " + (e as Error).message);
-      // Trang đang mở không phải bảng kế hoạch: vẫn cho chọn trang khác.
-      try { const s = await readSheet(b, name); setSheets(s.names); setSheet(s.name); } catch { setSheets([]); }
-    }
-  }
-  async function load(f?: File) {
-    if (!f) return;
-    setErr(""); setMsg(""); setBook(null); setSaved([]); setAck(new Set()); setSheets([]); setBuf(null);
-    if (!/\.xlsx$/i.test(f.name)) { setErr("Cần file Excel .xlsx (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx)."); return; }
-    if (f.size > 15e6) { setErr("File kế hoạch lớn hơn 15 MB, kiểm tra lại có đúng file không."); return; }
-    const b = await f.arrayBuffer(); setBuf(b); setFile(f.name); await read(b);
-  }
-  async function open(id: number, warnings?: Warning[]) {
-    const p = await rpc<PlanView>("plan.get", { id });
-    return { draft: p, warnings: warnings ?? p.warnings };
-  }
-  async function save() {
-    if (!book || busy) return;
-    const plans = book.plans.filter((p) => pick.has(p.no) && p.items.length);
-    if (!plans.length) { setErr("Chọn ít nhất một ca có số thùng."); return; }
-    setBusy(true); setErr("");
-    const name = sheets.length > 1 ? `${file} · ${book.sheet}`.slice(0, 200) : file;
-    const out: { draft: PlanView; warnings: Warning[] }[] = [];
-    try {
-      for (const p of plans) { const s = await rpc<Saved>("plan.save", { file: name, plan: p }); out.push(await open(s.id, s.warnings)); }
-      setBook(null);
-    } catch (e) { setErr((e as Error).message); } finally { setSaved(out); setAck(new Set()); setBusy(false); }
-  }
+type Draft = { draft: PlanView; warnings: Warning[] };
+
+/** Xem lại các bản nháp vừa lưu (từ file hoặc sửa trên app): xác nhận cảnh báo, phát hành cho kho. */
+function DraftReview({ saved, onPublished }: { saved: Draft[]; onPublished: (day: string, no: 1 | 2, msg: string) => void }) {
+  const [ack, setAck] = useState<Set<string>>(new Set()), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   // Bản nháp lưu trước giờ vào ca nhưng phát hành sau giờ vào ca: thêm cảnh báo trễ (máy chủ cũng kiểm tra lại).
   const [clock, setClock] = useState(0);
   useEffect(() => { setClock(nowVN()); const x = setInterval(() => setClock(nowVN()), 30000); return () => clearInterval(x); }, []);
@@ -199,36 +166,177 @@ function Upload({ drafts, onPublished }: { drafts: BoardData["drafts"]; onPublis
         const r = await rpc<{ version: number; changed: number; removed: number }>("plan.publish", { id: s.draft.id, ack: warns[i].filter((w) => ack.has(k(s.draft.id, w.key))).map((w) => w.key) });
         done.push(`ca ${s.draft.no} ngày ${dmy(s.draft.day)} v${r.version} (${r.changed} ô thay đổi${r.removed ? `, ${r.removed} ô bị bỏ` : ""})`);
       }
-      setMsg(`Đã phát hành ${done.join("; ")}.`);
-      const first = saved[0].draft; setSaved([]); onPublished(first.day, first.no);
+      const first = saved[0].draft; onPublished(first.day, first.no, `Đã phát hành ${done.join("; ")}.`);
     } catch (e) { setErr((done.length ? `Đã phát hành ${done.join("; ")}. ` : "") + (e as Error).message); } finally { setBusy(false); }
   }
   const all = warns.flatMap((ws, i) => ws.map((w) => k(saved[i].draft.id, w.key)));
+  return (<section className="card cc"><h2>Kiểm tra trước khi phát hành</h2>
+    {saved.map((s, i) => <div key={s.draft.id} style={{ marginBottom: 14 }}>
+      <h3 style={{ margin: "8px 0" }}>Bản nháp v{s.draft.version} · ca {s.draft.no} ngày {dmy(s.draft.day)} <span className="m">· {s.draft.file}</span></h3>
+      {warns[i].length ? <fieldset className="kh-warn"><legend>Xác nhận {warns[i].length} cảnh báo của ca {s.draft.no}</legend>
+        {warns[i].map((w) => { const id = k(s.draft.id, w.key); return <label key={id} className="check"><input type="checkbox" checked={ack.has(id)} onChange={(e) => { const x = new Set(ack); if (e.target.checked) x.add(id); else x.delete(id); setAck(x); }} /> {w.message}</label>; })}
+      </fieldset> : <p className="msg ok">Ca {s.draft.no}: không có cảnh báo.</p>}
+      {!!s.draft.gifts?.length && <ComboPanel plan={s.draft} combos={NO_COMBOS} />}
+      <details><summary>Xem bảng ca {s.draft.no}</summary><PlanTable plan={s.draft} /></details>
+    </div>)}
+    <Err e={err} />
+    {all.length > 0 && <button type="button" className="btn alt" onClick={() => setAck(new Set(all))}>Đã xem, xác nhận tất cả cảnh báo</button>}{" "}
+    <button className="btn cc-go" disabled={busy || !allAck} onClick={publish}>{allAck ? `Phát hành ${saved.map((s) => `ca ${s.draft.no}`).join(" + ")} cho kho` : "Tích đủ các cảnh báo để phát hành"}</button>
+  </section>);
+}
+
+async function openDraft(id: number, warnings?: Warning[]): Promise<Draft> {
+  const p = await rpc<PlanView>("plan.get", { id });
+  return { draft: p, warnings: warnings ?? p.warnings };
+}
+
+/** Tải file kế hoạch: đọc ngay trên máy (một trang có thể chứa cả CA 1 và CA 2), lưu bản nháp từng ca. */
+function Upload({ drafts, hasSaved, onSaved }: { drafts: BoardData["drafts"]; hasSaved: boolean; onSaved: (s: Draft[]) => void }) {
+  const [buf, setBuf] = useState<ArrayBuffer | null>(null), [file, setFile] = useState(""), [book, setBook] = useState<ParsedBook | null>(null), [sheets, setSheets] = useState<string[]>([]), [sheet, setSheet] = useState("");
+  const [pick, setPick] = useState<Set<number>>(new Set());
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  async function read(b: ArrayBuffer, name?: string) {
+    setErr(""); setBook(null); onSaved([]);
+    try {
+      const r = await parsePlans(b, name);
+      setBook(r); setSheets(r.sheets); setSheet(r.sheet); setPick(new Set(r.plans.filter((p) => p.items.length).map((p) => p.no)));
+    } catch (e) {
+      setErr(e instanceof PlanError ? e.message : "Không đọc được file: " + (e as Error).message);
+      // Trang đang mở không phải bảng kế hoạch: vẫn cho chọn trang khác.
+      try { const s = await readSheet(b, name); setSheets(s.names); setSheet(s.name); } catch { setSheets([]); }
+    }
+  }
+  async function load(f?: File) {
+    if (!f) return;
+    setErr(""); setBook(null); onSaved([]); setSheets([]); setBuf(null);
+    if (!/\.xlsx$/i.test(f.name)) { setErr("Cần file Excel .xlsx (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx)."); return; }
+    if (f.size > 15e6) { setErr("File kế hoạch lớn hơn 15 MB, kiểm tra lại có đúng file không."); return; }
+    const b = await f.arrayBuffer(); setBuf(b); setFile(f.name); await read(b);
+  }
+  async function save() {
+    if (!book || busy) return;
+    const plans = book.plans.filter((p) => pick.has(p.no) && p.items.length);
+    if (!plans.length) { setErr("Chọn ít nhất một ca có số thùng."); return; }
+    setBusy(true); setErr("");
+    const name = sheets.length > 1 ? `${file} · ${book.sheet}`.slice(0, 200) : file;
+    const out: Draft[] = [];
+    try {
+      for (const p of plans) { const s = await rpc<Saved>("plan.save", { file: name, plan: p }); out.push(await openDraft(s.id, s.warnings)); }
+      setBook(null);
+    } catch (e) { setErr((e as Error).message); } finally { onSaved(out); setBusy(false); }
+  }
   return (<section className="card cc"><h2>Tải kế hoạch ca</h2>
     <label className="cc-drop"><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
-      <b>Chọn file kế hoạch (.xlsx)</b><span className="m">File nhà máy &quot;Xây KH&quot;: mỗi ngày một trang &quot;KH dd.mm&quot;, CA 1 và CA 2 cạnh nhau, cột MÃ SP, QC PALLET, dãy line 1..15, dòng nhãn line dưới cùng. File đọc ngay trên máy này.</span></label>
-    <Err e={err} />{msg && <p className="msg ok" role="status">{msg}</p>}
-    {buf && sheets.length > 1 && !saved.length && <label style={{ display: "block", marginTop: 8 }}>Trang <select value={sheet} onChange={(e) => { setSheet(e.target.value); setMsg(""); read(buf, e.target.value); }}>{sheets.map((s) => <option key={s} value={s}>{s}</option>)}</select> <span className="m">mặc định là trang đang mở khi lưu file</span></label>}
-    {!book && !saved.length && drafts.length > 0 && <p className="m">Ca đang xem có bản nháp chưa phát hành: {drafts.map((d) => <button key={d.id} type="button" className="btn alt" style={{ marginLeft: 6 }} onClick={() => open(d.id).then((x) => { setSaved([x]); setAck(new Set()); }).catch((e) => setErr(e.message))}>Mở v{d.version}</button>)}</p>}
+      <b>Chọn file kế hoạch (.xlsx)</b><span className="m">File nhà máy &quot;Xây KH&quot;: mỗi ngày một trang &quot;KH dd.mm&quot;, CA 1 và CA 2 cạnh nhau, cột MÃ SP, QC PALLET, dãy line 1..15, dòng nhãn line dưới cùng, khối quà khuyến mãi dưới dòng nhãn. File đọc ngay trên máy này.</span></label>
+    <Err e={err} />
+    {buf && sheets.length > 1 && !hasSaved && <label style={{ display: "block", marginTop: 8 }}>Trang <select value={sheet} onChange={(e) => { setSheet(e.target.value); read(buf, e.target.value); }}>{sheets.map((s) => <option key={s} value={s}>{s}</option>)}</select> <span className="m">mặc định là trang đang mở khi lưu file</span></label>}
+    {!book && !hasSaved && drafts.length > 0 && <p className="m">Ca đang xem có bản nháp chưa phát hành: {drafts.map((d) => <button key={d.id} type="button" className="btn alt" style={{ marginLeft: 6 }} onClick={() => openDraft(d.id).then((x) => onSaved([x])).catch((e) => setErr(e.message))}>Mở v{d.version}</button>)}</p>}
     {book && <div style={{ marginTop: 10 }}>
       <p><b>{file}</b>{sheets.length > 1 ? <> · trang <b>{book.sheet}</b></> : null} · ngày {dmy(book.plans[0].day)}</p>
       {book.plans.map((p) => { const t = planTotals(p.items); return <label key={p.no} className="check">
         <input type="checkbox" disabled={!p.items.length} checked={pick.has(p.no)} onChange={(e) => { const s = new Set(pick); if (e.target.checked) s.add(p.no); else s.delete(p.no); setPick(s); }} />{" "}
         <b>Ca {p.no}</b> ({SHIFT_LABEL[p.no]}): {p.items.length ? `${p.items.length} mã · ${fmt(t.qty)} thùng · ${f1(t.pallets)} pallet · ${new Set(p.items.flatMap((i) => i.cells.map((c) => c.line))).size} line chạy${p.gifts.length ? ` · ${p.gifts.length} dòng quà khuyến mãi` : ""}${p.warnings.length ? ` · ${p.warnings.length} cảnh báo` : ""}` : "không có số thùng"}</label>; })}
       <button className="btn" disabled={busy || !pick.size} onClick={save}>Lưu bản nháp và kiểm tra ({pick.size} ca)</button></div>}
-    {saved.length > 0 && <div style={{ marginTop: 10 }}>
-      {saved.map((s, i) => <div key={s.draft.id} style={{ marginBottom: 14 }}>
-        <h3 style={{ margin: "8px 0" }}>Bản nháp v{s.draft.version} · ca {s.draft.no} ngày {dmy(s.draft.day)} <span className="m">· {s.draft.file}</span></h3>
-        {warns[i].length ? <fieldset className="kh-warn"><legend>Xác nhận {warns[i].length} cảnh báo của ca {s.draft.no}</legend>
-          {warns[i].map((w) => { const id = k(s.draft.id, w.key); return <label key={id} className="check"><input type="checkbox" checked={ack.has(id)} onChange={(e) => { const x = new Set(ack); if (e.target.checked) x.add(id); else x.delete(id); setAck(x); }} /> {w.message}</label>; })}
-        </fieldset> : <p className="msg ok">Ca {s.draft.no}: không có cảnh báo.</p>}
-        {!!s.draft.gifts?.length && <ComboPanel plan={s.draft} combos={NO_COMBOS} />}
-        <details><summary>Xem bảng ca {s.draft.no}</summary><PlanTable plan={s.draft} /></details>
-      </div>)}
-      {all.length > 0 && <button type="button" className="btn alt" onClick={() => setAck(new Set(all))}>Đã xem, xác nhận tất cả cảnh báo</button>}{" "}
-      <button className="btn cc-go" disabled={busy || !allAck} onClick={publish}>{allAck ? `Phát hành ${saved.map((s) => `ca ${s.draft.no}`).join(" + ")} cho kho` : "Tích đủ các cảnh báo để phát hành"}</button>
-    </div>}
   </section>);
+}
+
+type ERow = { sku: string; name: string; qc: string; cells: Record<number, string> };
+type EGift = { name: string; combo: string; cells: Record<number, string> };
+const LINES15: PlanLine[] = Array.from({ length: 15 }, (_, i) => ({ no: i + 1, label: null, flagged: false }));
+const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
+const num = (v: string | undefined) => (v ? Number(v) : 0);
+
+/** Sửa kế hoạch ngay trên app: chọn mã từ danh mục (bấm chọn), nhập tay số thùng từng line và quà khuyến mãi. Lưu thành bản nháp mới rồi phát hành như khi tải file. */
+function Editor({ day, no, plan, drafts, combos, onSaved }: { day: string; no: 1 | 2; plan: PlanView | null; drafts: BoardData["drafts"]; combos: ComboRow[]; onSaved: (s: Draft[]) => void }) {
+  const [open, setOpen] = useState(false), [base, setBase] = useState<PlanView | null>(null), [baseId, setBaseId] = useState<number | null>(null);
+  const [lines, setLines] = useState<PlanLine[]>(LINES15), [rows, setRows] = useState<ERow[]>([]), [gifts, setGifts] = useState<EGift[]>([]);
+  const [q, setQ] = useState(""), [hits, setHits] = useState<SkuHit[]>([]), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const draftId = drafts.length ? drafts.reduce((a, d) => (d.version > a.version ? d : a)).id : null;
+  const toState = useCallback((p: PlanView | null) => {
+    setBase(p); setBaseId(p?.id ?? null);
+    setLines(p?.lines.length ? p.lines : LINES15);
+    setRows((p?.items ?? []).filter((i) => i.cells.length).map((i) => ({ sku: i.sku, name: i.name, qc: i.qc ? String(i.qc) : "", cells: Object.fromEntries(i.cells.map((c) => [c.line, String(c.qty)])) })));
+    setGifts((p?.gifts ?? []).map((g) => ({ name: g.name, combo: g.combo ?? "", cells: Object.fromEntries(g.cells.map((c) => [c.line, String(c.qty)])) })));
+    setErr("");
+  }, []);
+  // Nguồn để sửa: kế hoạch đang dùng; chưa có thì bản nháp mới nhất; chưa có nữa thì bảng trống.
+  const load = useCallback(async () => { try { toState(plan ?? (draftId ? await rpc<PlanView>("plan.get", { id: draftId }) : null)); } catch (e) { setErr((e as Error).message); } }, [plan, draftId, toState]);
+  useEffect(() => { if (open && baseId === null && !rows.length && !gifts.length) load(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 2) { setHits([]); return; }
+    let live = true; const h = setTimeout(() => rpc<{ rows: SkuHit[] }>("sku.search", { q: t }).then((r) => live && setHits(r.rows)).catch(() => live && setHits([])), 250);
+    return () => { live = false; clearTimeout(h); };
+  }, [q]);
+  const baseQty = useMemo(() => new Map((base?.items ?? []).flatMap((i) => i.cells.map((c) => [`${i.sku}|${c.line}`, c.qty] as const))), [base]);
+  const giftNames = useMemo(() => [...new Set([...combos.flatMap((c) => c.gifts.map((g) => g.name)), ...gifts.map((g) => g.name)].filter(Boolean))], [combos, gifts]);
+  const stale = plan && baseId !== null && plan.id !== baseId;
+  function add(h: SkuHit) {
+    if (rows.some((r) => r.sku === h.code)) { setErr(`Mã ${h.code} đã có trong bảng.`); return; }
+    setErr(""); setRows([...rows, { sku: h.code, name: h.name, qc: h.perPallet ? String(h.perPallet) : "", cells: {} }]); setQ(""); setHits([]);
+  }
+  const setCell = (i: number, line: number, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, cells: { ...r.cells, [line]: digits(v) } } : r)));
+  const setGiftCell = (i: number, line: number, v: string) => setGifts(gifts.map((g, j) => (j === i ? { ...g, cells: { ...g.cells, [line]: digits(v) } } : g)));
+  const rowQty = (r: ERow) => lines.reduce((s, l) => s + num(r.cells[l.no]), 0);
+  const lineSum = (no: number) => rows.reduce((s, r) => s + num(r.cells[no]), 0);
+  async function save() {
+    if (busy) return;
+    const items = rows.map((r) => {
+      const cells = lines.flatMap((l) => (num(r.cells[l.no]) > 0 ? [{ line: l.no, qty: num(r.cells[l.no]), red: false }] : []));
+      const qc = num(r.qc) > 1 ? num(r.qc) : null;
+      return { sku: r.sku, name: r.name, qc, total: cells.reduce((s, c) => s + c.qty, 0), cells };
+    }).filter((i) => i.cells.length);
+    if (!items.length) { setErr("Chưa có mã nào có số thùng. Chọn mã và nhập số thùng ở các line."); return; }
+    const gl = gifts.map((g) => ({ name: g.name.trim(), combo: g.combo.trim() || null, cells: lines.flatMap((l) => (num(g.cells[l.no]) > 0 ? [{ line: l.no, qty: num(g.cells[l.no]) }] : [])) }));
+    if (gl.some((g) => g.cells.length && !g.name)) { setErr("Có dòng quà đã nhập số lượng nhưng chưa ghi tên quà."); return; }
+    setBusy(true); setErr("");
+    try {
+      const s = await rpc<Saved>("plan.save", { file: "Sửa trực tiếp trên app", plan: { day, no, lines, items, warnings: editWarnings(items), gifts: gl.filter((g) => g.name && g.cells.length) } });
+      onSaved([await openDraft(s.id, s.warnings)]);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  const total = rows.reduce((s, r) => s + rowQty(r), 0), pallets = rows.reduce((s, r) => s + (num(r.qc) > 1 ? rowQty(r) / num(r.qc) : 0), 0);
+  return (<details className="card cc kh-edit" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <summary><b>Sửa kế hoạch trực tiếp</b> <span className="m">ca {no} ngày {dmy(day)} · chọn mã, nhập số thùng và quà bằng tay</span></summary>
+    {open && <>
+      {stale && <p className="msg problem">Kế hoạch ca này vừa có phiên bản mới (v{plan!.version}) hơn bản bạn đang sửa. <button type="button" className="btn alt" onClick={() => { setErr(""); load(); }}>Nạp lại từ bản mới (bỏ phần đang sửa)</button></p>}
+      <p className="m">{base ? `Đang sửa từ phiên bản ${base.version} (${base.status === "PUBLISHED" ? "đang dùng" : "bản nháp"}).` : "Ca chưa có kế hoạch: nhập mới."} Ô số thùng khác bản đang dùng được tô đỏ. Lưu xong còn một bước xác nhận cảnh báo rồi mới phát hành cho kho.</p>
+      <label className="kh-pick">Thêm mã chính <input placeholder="Gõ mã hoặc tên hàng (ví dụ: cappy 5 bịch)" aria-label="Tìm mã hàng" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      {hits.length > 0 && <ul className="kh-hits">{hits.map((h) => <li key={h.code}><button type="button" className="btn alt" onClick={() => add(h)}><b>{h.code}</b> · {h.name}{h.perPallet ? <span className="m"> · {h.perPallet} thùng/pallet</span> : null}</button></li>)}</ul>}
+      <div className="sc"><table className="kh-table kh-edit-t"><thead><tr><th>Mã SP</th><th>Tên hàng</th><th className="num">QC pallet</th>
+        {lines.map((l) => <th key={l.no} className={"num" + (l.flagged ? " kh-flag" : "")}>L{l.no}<br /><small>{l.label}</small></th>)}<th className="num">Tổng thùng</th><th className="num">Pallet</th><th /></tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={r.sku}><td>{r.sku}</td><td>{r.name}</td>
+          <td className="num"><input className="n" inputMode="numeric" aria-label={`QC pallet ${r.sku}`} value={r.qc} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, qc: digits(e.target.value) } : x)))} /></td>
+          {lines.map((l) => { const v = r.cells[l.no] ?? "", was = baseQty.get(`${r.sku}|${l.no}`); return <td key={l.no} className="num"><input className={"n" + ((base && num(v) !== (was ?? 0)) ? " kh-red" : "")} inputMode="numeric" aria-label={`${r.sku} line ${l.no}`} value={v} onChange={(e) => setCell(i, l.no, e.target.value)} /></td>; })}
+          <td className="num"><b>{fmt(rowQty(r))}</b></td><td className="num">{num(r.qc) > 1 ? f1(rowQty(r) / num(r.qc)) : <span className="cc-bad">thiếu QC</span>}</td>
+          <td><button type="button" className="btn alt" aria-label={`Bỏ mã ${r.sku}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button></td></tr>)}
+          {!rows.length && <tr><td colSpan={lines.length + 6} className="m">Chưa có mã nào. Gõ ở ô &quot;Thêm mã chính&quot; rồi bấm chọn.</td></tr>}</tbody>
+        <tfoot><tr><th colSpan={3}>Tổng ca</th>{lines.map((l) => <th key={l.no} className="num">{fmt(lineSum(l.no))}</th>)}<th className="num">{fmt(total)}</th><th className="num">{f1(pallets)}</th><th /></tr></tfoot></table></div>
+      <h3>Quà khuyến mãi <span className="m">(nhập tay số quà của từng line trong ca này; ca không chạy combo thì để trống)</span></h3>
+      <datalist id="kh-gift-names">{giftNames.map((n) => <option key={n} value={n} />)}</datalist>
+      <div className="sc"><table className="kh-table kh-edit-t"><thead><tr><th>Tên quà</th><th>Combo / thùng đóng</th>{lines.map((l) => <th key={l.no} className="num">L{l.no}</th>)}<th className="num">Tổng quà</th><th /></tr></thead>
+        <tbody>{gifts.map((g, i) => <tr key={i}>
+          <td><input list="kh-gift-names" placeholder="Tên quà" aria-label={`Tên quà ${i + 1}`} maxLength={100} value={g.name} onChange={(e) => setGifts(gifts.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></td>
+          <td><input placeholder="Ví dụ: 6TH + Bình giữ nhiệt" aria-label={`Combo quà ${i + 1}`} maxLength={100} value={g.combo} onChange={(e) => setGifts(gifts.map((x, j) => (j === i ? { ...x, combo: e.target.value } : x)))} /></td>
+          {lines.map((l) => <td key={l.no} className="num"><input className="n" inputMode="numeric" aria-label={`Quà ${i + 1} line ${l.no}`} value={g.cells[l.no] ?? ""} onChange={(e) => setGiftCell(i, l.no, e.target.value)} /></td>)}
+          <td className="num"><b>{fmt(lines.reduce((s, l) => s + num(g.cells[l.no]), 0))}</b></td>
+          <td><button type="button" className="btn alt" aria-label={`Bỏ dòng quà ${i + 1}`} onClick={() => setGifts(gifts.filter((_, j) => j !== i))}>Bỏ</button></td></tr>)}</tbody></table></div>
+      <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn alt" onClick={() => setGifts([...gifts, { name: "", combo: gifts[gifts.length - 1]?.combo ?? "", cells: {} }])}>＋ Thêm dòng quà</button></div>
+      <Err e={err} />
+      <div className="row" style={{ marginTop: 10 }}><button className="btn cc-go" disabled={busy} onClick={save}>Lưu bản nháp và kiểm tra</button><button type="button" className="btn alt" onClick={() => { setErr(""); load(); }}>Nạp lại từ kế hoạch đang dùng</button></div>
+    </>}
+  </details>);
+}
+
+/** Cập nhật kế hoạch ca của nhân viên có quyền: tải file hoặc sửa trực tiếp; cả hai cùng lưu bản nháp rồi qua bước kiểm tra và phát hành. */
+function Manage({ day, no, plan, drafts, combos, onPublished }: { day: string; no: 1 | 2; plan: PlanView | null; drafts: BoardData["drafts"]; combos: ComboRow[]; onPublished: (day: string, no: 1 | 2) => void }) {
+  const [saved, setSaved] = useState<Draft[]>([]), [msg, setMsg] = useState(""), [rev, setRev] = useState(0);
+  return (<>
+    {msg && <p className="msg ok" role="status">{msg}</p>}
+    <Upload drafts={drafts} hasSaved={saved.length > 0} onSaved={(s) => { setSaved(s); if (s.length) setMsg(""); }} />
+    <Editor key={`${day}-${no}-${rev}`} day={day} no={no} plan={plan} drafts={drafts} combos={combos} onSaved={(s) => { setSaved(s); setMsg(""); }} />
+    {saved.length > 0 && <DraftReview key={saved.map((s) => s.draft.id).join()} saved={saved} onPublished={(d, n, m) => { setSaved([]); setMsg(m); setRev((x) => x + 1); onPublished(d, n); }} />}
+  </>);
 }
 
 function Versions({ day }: { day: string }) {
@@ -416,7 +524,7 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
     {data && <StopAlarm board={data} onDone={reload} />}
     {changed && <p className="msg problem kh-banner" role="status">{changed} <button type="button" className="btn alt" onClick={clearChanged}>Đã xem</button></p>}
     <Err e={error} />
-    {data && !mobile && data.can.manage && <Upload drafts={data.day === day && data.no === no ? data.drafts : []} onPublished={(d, n) => { if (d === day && n === no) reload(); else { setDay(d); setNo(n); } }} />}
+    {data && !mobile && data.can.manage && <Manage day={day} no={no} plan={plan} drafts={data.day === day && data.no === no ? data.drafts : []} combos={combos.rows} onPublished={(d, n) => { if (d === day && n === no) reload(); else { setDay(d); setNo(n); } }} />}
     {data && !plan && <p className="card m">Ca {no} ngày {dmy(day)} chưa có kế hoạch phát hành.{data.received.length ? ` Kho đã nhận ${fmt(data.received.reduce((s, r) => s + r.qty, 0))} thùng hàng nhà máy trong ca.` : ""}</p>}
     {data && plan && <>
       <p className="m">Phiên bản {plan.version} · phát hành {plan.published_by} lúc {dt(plan.published_at!)} · {plan.file} · tự cập nhật mỗi 15 giây. Đã nhận = phiếu cất hàng nhà máy trong ca {no} ({SHIFT_LABEL[no]}, mọi kho).</p>
