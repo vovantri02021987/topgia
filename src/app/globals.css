@@ -166,3 +166,5 @@ main:has(.plfit){max-width:2200px;padding-top:8px;padding-bottom:10px}
 .kh-time th{font-weight:400}
 .kh-table th.kh-combo{background:#e6f6f1;color:#08684f;border-bottom:3px solid #08a888}.kh-gift{color:#08684f}.kh-combocard{border-left:4px solid #08a888}.kh-combopill{background:#08a888;color:#fff}
 .kh-comboform{display:grid;gap:6px;margin:8px 0 12px;max-width:560px}.kh-comboform .row{gap:6px}
+.kh-edit-t input{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card,#fff);color:inherit;min-width:0}.kh-edit-t input.n{width:68px;text-align:right}.kh-edit-t td:nth-child(2){min-width:200px}
+.kh-edit-t input.kh-red{color:#c82828;font-weight:700;border-color:#c82828}.kh-pick{display:grid;gap:4px;max-width:520px;margin:8px 0}.kh-hits{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:4px;max-width:720px}.kh-hits .btn{width:100%;text-align:left}

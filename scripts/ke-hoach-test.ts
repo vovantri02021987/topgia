@@ -2,7 +2,7 @@
 // Chạy: npm run test:ke-hoach. Không cần database.
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { buildBoard, cellQty, comboLines, comboOf, giftsFromName, type ComboRow, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, parsePlans, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
+import { buildBoard, cellQty, editWarnings, comboLines, comboOf, giftsFromName, type ComboRow, currentPlanShift, hmin, lineTime, lineTotals, parsePlan, parsePlans, PlanError, planTotals, planWindow, type PlanView } from "../src/lib/ke-hoach";
 import { zip } from "../src/lib/xlsx";
 let n = 0;
 
@@ -234,6 +234,9 @@ assert.deepEqual([...gl.entries()].map(([l, xs]) => [l, xs.map((x) => `${x.info.
   [[8, ["file:6TH + Bình giữ nhiệt:2000 Ly thủy tinh tre 380ml+2000 Lì xì", "file:6TH + khăn:100 Khăn ướt"]], [13, ["file:6TH + Bình giữ nhiệt:900 Ly thủy tinh tre 380ml+900 Lì xì"]]],
   "line có quà trong file: lấy theo file, không cộng thêm quà theo danh mục"); n++;
 assert.equal(day17.length > 0 && (await parsePlans(fac)).plans[0].gifts.length, 0, "file không có khối quà: không có quà"); n++;
+// Cảnh báo cho kế hoạch sửa trên app: cùng khóa và lời nhắc với khi đọc file
+assert.deepEqual(editWarnings([{ sku: "A1", qc: null, cells: [{ line: 3, qty: 10 }, { line: 5, qty: 20 }] }, { sku: "B2", qc: 30, cells: [{ line: 1, qty: 700 }, { line: 2, qty: 600 }] }]).map((w) => w.key),
+  ["MISSING_QC:A1:", "FRACTIONAL_PALLET:B2:1"], "mã thiếu QC và pallet lẻ"); n++;
 // Combo quà: đoán quà theo tên mã, danh mục ghi đè, line chạy combo và số quà cần
 assert.deepEqual(["1 thùng 20 gói giấy ăn Tết 2027 + quà gấu bông (lẻ)", "1 thùng 20 gói Tết + bao lì xì + set trang trí", "GVS 5 BỊCH PIO + QUÀ", "1 thùng 4 bịch Cappy (thùng 5 mino+quà)", "GVS 6 BỊCH TIỂU HẠ+ LỒNG ĐÈN", "1 thùng 6 bịch Cappy"]
   .map((x) => giftsFromName(x).map((g) => g.name)), [["gấu bông lẻ"], ["bao lì xì", "set trang trí"], ["Quà (chưa khai báo loại)"], ["Quà (chưa khai báo loại)"], ["LỒNG ĐÈN"], []]); n++;

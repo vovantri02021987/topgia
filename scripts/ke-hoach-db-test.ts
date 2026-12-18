@@ -174,6 +174,15 @@ try {
   await call("fn_plan_publish", [planner, gp.id, j(keys(gp))]);
   await fails("fn_plan_gifts", [planner, gp.id, j([])], /bản nháp/);
 
+  // Nhân viên data kho sửa kế hoạch trên app: tìm mã trong danh mục, lưu nháp + quà, phát hành (cùng quyền plan.manage)
+  const dataStaff = await user("KH-DATA", "DATA");
+  assert.ok((await call("fn_sku_search", [dataStaff, "zz-plan-q"])).rows.some((r: { code: string; perPallet: number }) => r.code === "ZZ-PLAN-Q" && r.perPallet === 30), "DATA tìm mã và thấy QC pallet trong danh mục"); n++;
+  const ed = await call("fn_plan_save", [dataStaff, plan(tmr, 1, [{ sku: "ZZ-PLAN-Q", qc: 30, cells: [{ line: 1, qty: 600 }, { line: 3, qty: 300 }] }]), "Sửa trực tiếp trên app"]);
+  await call("fn_plan_gifts", [dataStaff, ed.id, j([{ name: "Bình giữ nhiệt", combo: "Thùng 6TH", cells: [{ line: 1, qty: 600 }] }])]);
+  await call("fn_plan_publish", [dataStaff, ed.id, j(keys(ed))]);
+  const eb = await call("fn_plan_board", [staff, tmr, 1]);
+  assert.deepEqual([eb.plan.id === ed.id, eb.plan.gifts[0].name, eb.plan.items[0].cells.map((c: { qty: number }) => c.qty)], [true, "Bình giữ nhiệt", [600, 300]], "kho thấy bản do data sửa, có quà"); n++;
+
   const au = await call("fn_audit_list", [admin, 1, planner, null, null, null]);
   assert.ok(au.rows.some((r: { action: string }) => r.action === "PLAN_PUBLISH") && au.rows.some((r: { action: string }) => r.action === "PLAN_UPLOAD"), "ghi nhật ký"); n++;
   console.log(`ĐẠT ${n} kiểm tra kế hoạch sản xuất`);

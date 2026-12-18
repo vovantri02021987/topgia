@@ -261,13 +261,23 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
   const plans = acc.map((a, i): ParsedPlan => {
     for (const it of a.items.values()) {
       it.cells.sort((x, y) => x.line - y.line);
-      if (it.qc === null) warnAt(a, "MISSING_QC", it.sku, "", `Mã ${it.sku} chưa có QC pallet (thùng/pallet; file để trống, 0 hoặc 1), không tính được số pallet. Line ${it.cells.map((c) => c.line).join(", ")}.`);
-      else for (const c of it.cells) if (c.qty % it.qc) warnAt(a, "FRACTIONAL_PALLET", it.sku, c.line, `Line ${c.line} mã ${it.sku}: ${c.qty} thùng / ${it.qc} = ${Math.round((c.qty / it.qc) * 10) / 10} pallet, có pallet lẻ.`);
+      for (const w of qcWarnings(it)) warnAt(a, w.code, it.sku, w.line, w.message);
     }
     return { day, no: shifts[i] === 1 ? 1 : 2, lines: a.lines, items: [...a.items.values()], warnings: [...a.warnings.values()], gifts: a.gifts };
   }).sort((x, y) => x.no - y.no);
   if (plans.every((p) => !p.items.length)) throw new PlanError("NO_ITEMS", `Trang${where ? ` "${sh.name}"` : ""} không có ô số thùng nào ở các line.`);
   return { sheet: sh.name, sheets: sh.names, plans };
+}
+
+/** Cảnh báo QC pallet của một mã: thiếu QC, hoặc số thùng của line không chia hết cho QC (pallet lẻ). Dùng khi đọc file và khi sửa trên app. */
+export function qcWarnings(it: { sku: string; qc: number | null; cells: { line: number; qty: number }[] }): { code: "MISSING_QC" | "FRACTIONAL_PALLET"; line: number | ""; message: string }[] {
+  if (it.qc === null) return [{ code: "MISSING_QC", line: "", message: `Mã ${it.sku} chưa có QC pallet (thùng/pallet; file để trống, 0 hoặc 1), không tính được số pallet. Line ${it.cells.map((c) => c.line).join(", ")}.` }];
+  const qc = it.qc;
+  return it.cells.filter((c) => c.qty % qc).map((c) => ({ code: "FRACTIONAL_PALLET" as const, line: c.line, message: `Line ${c.line} mã ${it.sku}: ${c.qty} thùng / ${qc} = ${Math.round((c.qty / qc) * 10) / 10} pallet, có pallet lẻ.` }));
+}
+/** Cảnh báo cho bản kế hoạch dựng tay trên app (cùng khóa với cảnh báo khi đọc file). */
+export function editWarnings(items: { sku: string; qc: number | null; cells: { line: number; qty: number }[] }[]): Warning[] {
+  return items.flatMap((it) => qcWarnings(it).map((w) => ({ key: `${w.code}:${it.sku}:${w.line}`, code: w.code, message: w.message })));
 }
 
 /** Đọc ca đầu tiên trong file (file một ca). */
