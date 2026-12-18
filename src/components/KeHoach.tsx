@@ -225,7 +225,7 @@ function Upload({ drafts, hasSaved, onSaved }: { drafts: BoardData["drafts"]; ha
       setBook(null);
     } catch (e) { setErr((e as Error).message); } finally { onSaved(out); setBusy(false); }
   }
-  return (<section className="card cc"><h2>Tải kế hoạch ca</h2>
+  return (<section className="card cc kh-up"><h2>Tải kế hoạch ca</h2>
     <label className="cc-drop"><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
       <b>Chọn file kế hoạch (.xlsx)</b><span className="m">File nhà máy &quot;Xây KH&quot;: mỗi ngày một trang &quot;KH dd.mm&quot;, CA 1 và CA 2 cạnh nhau, cột MÃ SP, QC PALLET, dãy line 1..15, dòng nhãn line dưới cùng, khối quà khuyến mãi dưới dòng nhãn. File đọc ngay trên máy này.</span></label>
     <Err e={err} />
@@ -329,11 +329,11 @@ function Editor({ day, no, plan, drafts, combos, onSaved }: { day: string; no: 1
 }
 
 /** Cập nhật kế hoạch ca của nhân viên có quyền: tải file hoặc sửa trực tiếp; cả hai cùng lưu bản nháp rồi qua bước kiểm tra và phát hành. */
-function Manage({ day, no, plan, drafts, combos, onPublished }: { day: string; no: 1 | 2; plan: PlanView | null; drafts: BoardData["drafts"]; combos: ComboRow[]; onPublished: (day: string, no: 1 | 2) => void }) {
+function Manage({ day, no, plan, drafts, combos, showUpload, onPublished }: { showUpload: boolean; day: string; no: 1 | 2; plan: PlanView | null; drafts: BoardData["drafts"]; combos: ComboRow[]; onPublished: (day: string, no: 1 | 2) => void }) {
   const [saved, setSaved] = useState<Draft[]>([]), [msg, setMsg] = useState(""), [rev, setRev] = useState(0);
   return (<>
     {msg && <p className="msg ok" role="status">{msg}</p>}
-    <Upload drafts={drafts} hasSaved={saved.length > 0} onSaved={(s) => { setSaved(s); if (s.length) setMsg(""); }} />
+    <div hidden={!showUpload}><Upload drafts={drafts} hasSaved={saved.length > 0} onSaved={(s) => { setSaved(s); if (s.length) setMsg(""); }} /></div>
     <Editor key={`${day}-${no}-${rev}`} day={day} no={no} plan={plan} drafts={drafts} combos={combos} onSaved={(s) => { setSaved(s); setMsg(""); }} />
     {saved.length > 0 && <DraftReview key={saved.map((s) => s.draft.id).join()} saved={saved} onPublished={(d, n, m) => { setSaved([]); setMsg(m); setRev((x) => x + 1); onPublished(d, n); }} />}
   </>);
@@ -489,7 +489,7 @@ function LineTimes({ plan, board, onDone }: { plan: PlanView; board: BoardData; 
     try { await rpc("line.hours", { day: board.day, no: board.no, line, hours }); setEdit((e) => { const n = { ...e }; delete n[line]; return n; }); onDone(); }
     catch (e) { setErr((e as Error).message); }
   }
-  return (<section className="card"><h2>Giờ chạy line · ca {board.no} ({SHIFT_LABEL[board.no]})</h2>
+  return (<details className="card kh-fold" open={typeof window === "undefined" || localStorage.getItem("kh.linetimes") !== "0"} onToggle={(e) => { try { localStorage.setItem("kh.linetimes", (e.target as HTMLDetailsElement).open ? "1" : "0"); } catch { /* bỏ qua */ } }}><summary><h2>Giờ chạy line · ca {board.no} ({SHIFT_LABEL[board.no]})</h2><span className="btn alt kh-fold-btn" aria-hidden="true" /></summary>
     <div className="sc"><table><thead><tr><th>Line</th><th>Nhóm</th><th className="num">Giờ chạy kế hoạch</th><th className="num">Đã chạy</th><th className="num">Đã dừng</th><th>Trạng thái</th></tr></thead>
       <tbody>{lines.map((l) => { const t = lineTime(board, l.no); return <tr key={l.no} className={t.stopped ? "kh-stoprow" : ""}>
         <td>L{l.no}</td><td>{l.label}</td>
@@ -503,7 +503,18 @@ function LineTimes({ plan, board, onDone }: { plan: PlanView; board: BoardData; 
     {board.stops.length > 0 && <><h3>Dừng chuyền trong ca ({board.stops.length} lần)</h3><div className="sc"><table><thead><tr><th>Line</th><th>Lý do</th><th>Dừng lúc</th><th>Chạy lại</th><th className="num">Thời gian</th><th>Người báo</th><th>Khắc phục</th></tr></thead>
       <tbody>{board.stops.map((s) => <tr key={s.id} className={s.resumed_at ? "" : "kh-stoprow"}><td>L{s.line}</td><td>{STOP_REASONS[s.reason]}{s.note ? `: ${s.note}` : ""}</td><td>{dt(s.stopped_at)}</td>
         <td>{s.resumed_at ? `${dt(s.resumed_at)} · ${s.resumed_by}` : <b className="kh-red">chưa chạy lại</b>}</td><td className="num">{hmin(sinceMin(s.stopped_at, s.resumed_at))}</td><td>{s.stopped_by}</td><td>{s.resume_note}</td></tr>)}</tbody></table></div></>}
-  </section>);
+  </details>);
+}
+
+/** Thanh tiêu đề dính ngay dưới thanh đầu trang của ứng dụng (đo chiều cao thanh đó). */
+function useStickyBar(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!on) return;
+    const set = () => { const h = document.querySelector("header"); if (ref.current) ref.current.style.top = `${h ? Math.round(h.getBoundingClientRect().height) : 0}px`; };
+    set(); window.addEventListener("resize", set); return () => window.removeEventListener("resize", set);
+  }, [on]);
+  return ref;
 }
 
 /** Kế hoạch sản xuất theo ca. Văn phòng: bảng đầy đủ, tải file, phát hành, lịch sử. Điện thoại: thẻ line, nhận hàng theo mã, báo sản lượng. */
@@ -511,20 +522,22 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
   const [day, setDay] = useState(""), [no, setNo] = useState<1 | 2>(1);
   useEffect(() => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); }, []);
   const { data, error, reload, changed, clearChanged } = useBoard(day, no);
-  const combos = useCombos();
+  const combos = useCombos(), [showUp, setShowUp] = useState(false), barRef = useStickyBar(!mobile);
   const plan = data && data.day === day && data.no === no ? data.plan : null;
   const now = () => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); };
   return (<div className={"cc kh" + (mobile ? " kh-m" : "")}>
-    {!mobile && <h1>Kế hoạch sản xuất theo ca</h1>}
+    <div className={"kh-bar" + (mobile ? "" : " kh-sticky")} ref={barRef}>
+    {!mobile && <div className="kh-bar-top"><h1>Kế hoạch sản xuất theo ca</h1>{data?.can.manage && <button type="button" className="btn" aria-expanded={showUp} onClick={() => setShowUp((v) => !v)}>{showUp ? "Đóng tải file" : "⬆ Tải kế hoạch"}</button>}</div>}
     <div className="row cc-pick">
       <label>Ngày <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
       <label>Ca <select value={no} onChange={(e) => setNo(Number(e.target.value) as 1 | 2)}><option value={1}>Ca 1 (7h-19h)</option><option value={2}>Ca 2 (19h-7h)</option></select></label>
       <button type="button" className="btn alt" onClick={now}>Ca hiện tại</button><button type="button" className="btn alt" onClick={reload}>Tải lại</button>
     </div>
+    </div>
     {data && <StopAlarm board={data} onDone={reload} />}
     {changed && <p className="msg problem kh-banner" role="status">{changed} <button type="button" className="btn alt" onClick={clearChanged}>Đã xem</button></p>}
     <Err e={error} />
-    {data && !mobile && data.can.manage && <Manage day={day} no={no} plan={plan} drafts={data.day === day && data.no === no ? data.drafts : []} combos={combos.rows} onPublished={(d, n) => { if (d === day && n === no) reload(); else { setDay(d); setNo(n); } }} />}
+    {data && !mobile && data.can.manage && <Manage day={day} no={no} plan={plan} drafts={data.day === day && data.no === no ? data.drafts : []} combos={combos.rows} showUpload={showUp} onPublished={(d, n) => { if (d === day && n === no) reload(); else { setDay(d); setNo(n); } }} />}
     {data && !plan && <p className="card m">Ca {no} ngày {dmy(day)} chưa có kế hoạch phát hành.{data.received.length ? ` Kho đã nhận ${fmt(data.received.reduce((s, r) => s + r.qty, 0))} thùng hàng nhà máy trong ca.` : ""}</p>}
     {data && plan && <>
       <p className="m">Phiên bản {plan.version} · phát hành {plan.published_by} lúc {dt(plan.published_at!)} · {plan.file} · tự cập nhật mỗi 15 giây. Đã nhận = phiếu cất hàng nhà máy trong ca {no} ({SHIFT_LABEL[no]}, mọi kho).</p>
