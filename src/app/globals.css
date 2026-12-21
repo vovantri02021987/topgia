@@ -189,3 +189,24 @@ main{padding:8px 10px}h1{font-size:17px;margin:0 0 8px}h2{margin:0 0 6px}.card{p
 .cc-pick{gap:6px;margin-bottom:4px}.cc-pick label{display:flex;align-items:center;gap:6px;flex:1 1 150px;font-size:14px}.cc-pick label input,.cc-pick label select{flex:1;min-width:0;min-height:40px}.cc-pick .btn{padding:8px 12px;font-size:14px}
 .pda{padding:8px}.tabs nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px;margin:0 -8px 8px;padding:0 8px;scroll-snap-type:x proximity}.tabs nav::-webkit-scrollbar{display:none}.tabs nav a{flex:none;min-height:44px;padding:0 14px;white-space:nowrap;scroll-snap-align:center}
 }
+/* Kế hoạch SX trên màn hình web rộng: toàn bộ bảng kế hoạch trong một màn hình */
+@media screen and (min-width:1100px){
+main:has(.kh-wide){max-width:none;padding:8px 16px 10px}
+.kh-wide .kh-sticky{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:2px 0 6px;position:static;border:0}
+.kh-wide .kh-bar{margin-bottom:4px}
+.kh-wide .kh-bar-top{gap:16px}.kh-wide .kh-bar-top h1{font-size:20px}
+.kh-wide .cc-pick{margin:0}.kh-wide .cc-pick input,.kh-wide .cc-pick select{min-height:36px}
+.kh-wide>p.m{margin:2px 0 6px;font-size:12.5px}
+.kh-wide .cc-kpi{gap:8px;margin-bottom:6px!important;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kh-wide .cc-kpi>div{display:flex;flex-wrap:nowrap;white-space:nowrap;align-items:baseline;gap:0 8px;padding:2px 4px}.kh-wide .cc-big{font-size:22px}.kh-wide .cc-kpi .m{font-size:12px}
+.kh-wide>.card,.kh-wide>details.card{padding:5px 12px;margin-bottom:4px}.kh-wide>.card h2{font-size:15px;margin:0 0 4px}
+.kh-wide .kh-stop summary .btn{padding:4px 12px;min-height:0;font-size:14px}.kh-wide>.kh-plan{padding:4px 8px}
+.kh-wide .kh-table td,.kh-wide .kh-table th{line-height:1.2}.kh-wide .kh-table thead th br{display:none}.kh-wide .kh-table thead th small{margin-left:4px;font-size:10.5px;font-weight:400}
+.kh-wide .kh-plan{padding:6px 8px;margin-bottom:8px}
+.kh-wide .kh-scroll{max-height:calc(100vh - var(--khy,300px) - 22px);min-height:240px;overflow:auto}
+.kh-wide .kh-table{font-size:12.5px;width:100%}.kh-wide .kh-table td,.kh-wide .kh-table th{padding:2px 8px}
+.kh-wide .kh-table thead th:not(.kh-flag):not(.kh-combo){position:sticky;top:0;z-index:2;background:var(--card,#fff)}
+.kh-wide .kh-table thead th.kh-flag,.kh-wide .kh-table thead th.kh-combo{position:sticky;top:0;z-index:2}
+.kh-wide .kh-table tfoot th{position:sticky;bottom:0;z-index:2;background:var(--card,#fff)}
+.kh-wide .kh-table td:nth-child(2){min-width:220px}
+}

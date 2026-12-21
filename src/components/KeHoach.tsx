@@ -56,7 +56,7 @@ function PlanTable({ plan, board, combos = NO_COMBOS }: { plan: PlanView; board?
   const used = plan.lines.filter((l) => plan.items.some((i) => i.cells.some((c) => c.line === l.no)));
   const lines = used.length ? used : plan.lines;
   const lineSum = (no: number) => plan.items.reduce((s, i) => s + (i.cells.find((c) => c.line === no)?.qty ?? 0), 0);
-  return (<div className="sc"><table className="kh-table"><thead>
+  return (<div className="sc kh-scroll"><table className="kh-table"><thead>
     <tr><th>Mã SP</th><th>Tên hàng</th>{lines.map((l) => <th key={l.no} className={"num" + (l.flagged ? " kh-flag" : "") + (cl.has(l.no) ? " kh-combo" : "")} title={[l.flagged ? "Line tô vàng trong file" : "", cl.has(l.no) ? "Line chạy combo quà" : ""].filter(Boolean).join(" · ") || undefined}>{cl.has(l.no) ? "🎁 " : ""}L{l.no}<br /><small>{l.label}</small></th>)}
       <th className="num">Kế hoạch</th><th className="num">Pallet</th>{board && <><th className="num">Đã ra</th><th className="num">Đã nhận</th><th className="num">% nhận</th><th className="num">Còn phải nhận (pallet)</th></>}</tr></thead>
     <tbody>{b.rows.filter((r) => r.planned || r.reported || r.received).map((r) => <tr key={r.sku}>
@@ -517,6 +517,25 @@ function useStickyBar(on: boolean) {
   return ref;
 }
 
+/** Màn hình rộng: khung bảng kế hoạch cao đến sát đáy cửa sổ (đo vị trí đầu bảng), bảng cuộn trong khung khi quá dài. */
+function useFitHeight(on: boolean, deps: unknown[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!on) return;
+    const set = () => {
+      const root = ref.current, box = root?.querySelector<HTMLElement>(".kh-plan");
+      if (!root || !box) return;
+      const wide = window.innerWidth >= 1100 && window.innerHeight >= 560;
+      root.style.setProperty("--khy", wide ? `${Math.round(box.getBoundingClientRect().top + window.scrollY)}px` : "0px");
+    };
+    const raf = requestAnimationFrame(set);
+    window.addEventListener("resize", set);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", set); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, ...deps]);
+  return ref;
+}
+
 /** Kế hoạch sản xuất theo ca. Văn phòng: bảng đầy đủ, tải file, phát hành, lịch sử. Điện thoại: thẻ line, nhận hàng theo mã, báo sản lượng. */
 export function KeHoach({ mobile = false }: { mobile?: boolean }) {
   const [day, setDay] = useState(""), [no, setNo] = useState<1 | 2>(1);
@@ -524,8 +543,9 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
   const { data, error, reload, changed, clearChanged } = useBoard(day, no);
   const combos = useCombos(), [showUp, setShowUp] = useState(false), barRef = useStickyBar(!mobile);
   const plan = data && data.day === day && data.no === no ? data.plan : null;
+  const rootRef = useFitHeight(!mobile, [data, plan, showUp, changed]);
   const now = () => { const c = currentPlanShift(nowVN()); setDay(c.day); setNo(c.no); };
-  return (<div className={"cc kh" + (mobile ? " kh-m" : "")}>
+  return (<div className={"cc kh" + (mobile ? " kh-m" : " kh-wide")} ref={rootRef}>
     <div className={"kh-bar" + (mobile ? "" : " kh-sticky")} ref={barRef}>
     {!mobile && <div className="kh-bar-top"><h1>Kế hoạch sản xuất theo ca</h1>{data?.can.manage && <button type="button" className="btn" aria-expanded={showUp} onClick={() => setShowUp((v) => !v)}>{showUp ? "Đóng tải file" : "⬆ Tải kế hoạch"}</button>}</div>}
     <div className="row cc-pick">
@@ -545,7 +565,7 @@ export function KeHoach({ mobile = false }: { mobile?: boolean }) {
       {data.can.stop && <StopLine board={data} onDone={reload} />}
       <ComboPanel plan={plan} combos={combos.map} mobile={mobile} />
       {mobile ? <>{data.can.report && <Report board={data} onDone={reload} collapsed />}<LineCards plan={plan} board={data} combos={combos.map} /><SkuProgress plan={plan} board={data} /></>
-        : <><section className="card"><PlanTable plan={plan} board={data} combos={combos.map} /></section><LineTimes plan={plan} board={data} onDone={reload} />{data.can.report && <Report board={data} onDone={reload} />}</>}
+        : <><section className="card kh-plan"><PlanTable plan={plan} board={data} combos={combos.map} /></section><LineTimes plan={plan} board={data} onDone={reload} />{data.can.report && <Report board={data} onDone={reload} />}</>}
     </>}
     {data && !plan && data.can.stop && <StopLine board={data} onDone={reload} />}
     {data && !mobile && data.can.manage && <ComboCatalog rows={combos.rows} plan={plan} onDone={combos.reload} />}
