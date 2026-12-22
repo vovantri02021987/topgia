@@ -210,3 +210,7 @@ main:has(.kh-wide){max-width:none;padding:8px 16px 10px}
 .kh-wide .kh-table tfoot th{position:sticky;bottom:0;z-index:2;background:var(--card,#fff)}
 .kh-wide .kh-table td:nth-child(2){min-width:220px}
 }
+/* Thẻ Tồn kho theo SKU (tab Dữ liệu > Tồn kho) */
+.skucard{margin-bottom:12px}.skucard h2{margin:0 0 4px}.skuchips{margin:8px 0}.skuchips .chip{min-height:40px;padding:0 12px}
+.skucard .skusug{white-space:normal;min-width:260px;max-width:520px}.skucard td:nth-child(2){white-space:normal;min-width:160px}
+.skucard input.skusafe{width:84px;min-height:0;height:32px;padding:2px 8px;font-size:14px;text-align:right;margin:0}.skucard td,.skucard th{padding-top:5px;padding-bottom:5px}.skuimp{margin-top:10px}.skuimp textarea{width:100%;margin:6px 0}

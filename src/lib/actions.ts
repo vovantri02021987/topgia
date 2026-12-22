@@ -22,6 +22,8 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "lane.stock": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_stock", [me, i.wh, i.lane])),
   "lane.info": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_info", [me, i.wh, i.lane])),
   "sku.list": act(z.object({ q, page, cat: z.string().max(60).optional() }), (me, i) => call("fn_sku_list", [me, i.q, i.page, i.cat ?? null])),
+  "stock.bysku": act(z.object({ wh, q, status: z.enum(["OUT", "LOW", "OK"]).optional(), page, all: z.boolean().default(false) }), (me, i) => call("fn_stock_by_sku", [me, i.wh, i.q, i.status ?? null, i.page, i.all ? 20000 : 100])),
+  "sku.safety": act(z.object({ wh, rows: z.array(z.object({ sku: code, qty: z.number().int().min(0).max(10_000_000).nullable() })).min(1).max(2000) }), (me, i) => call("fn_sku_safety_set", [me, i.wh, JSON.stringify(i.rows)])),
   "sku.groups": act(z.object({}), (me) => call("fn_sku_groups", [me])),
   "sku.category": act(z.object({ codes: z.array(z.string().max(40)).min(1).max(500), cat: z.string().max(60).nullable() }), (me, i) => call("fn_sku_set_category", [me, JSON.stringify(i.codes), i.cat])),
   "sku.import": act(z.object({ rows: z.array(z.object({

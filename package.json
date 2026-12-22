@@ -16,6 +16,7 @@
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "test:chot-ca": "tsx scripts/chot-ca-test.ts",
     "test:ke-hoach": "tsx scripts/ke-hoach-test.ts",
+    "test:ton-an-toan": "tsx scripts/ton-an-toan-test.ts",
     "db:test:ke-hoach": "tsx scripts/ke-hoach-db-test.ts"
   },
   "dependencies": {
