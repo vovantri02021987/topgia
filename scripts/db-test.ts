@@ -435,5 +435,24 @@ try {
     const r = (await call("fn_stock_by_sku", [admin, "8000", "T-A", null, 1, 20])).rows.find((x: { sku: string }) => x.sku === "T-A");
     assert.deepEqual([Number(r.avg_normal), Number(r.avg_7d), r.sales_as_of, r.total_qty], [10, 9, "2026-12-21", r.total_qty], "thẻ Tồn theo SKU trả TB bán và ngày số liệu"); n++;
   }
+  { // gộp hai kho (migration 038): 'ALL' = SG2 + 8000
+    const t = async (fn: string, wh: string) => (await call(fn, fn === "fn_stock_list" ? [admin, wh, "", 1, 20000] : [admin, wh, "", 1, 20000])).total as number;
+    assert.equal(await t("fn_stock_list", "ALL"), (await t("fn_stock_list", "8000")) + (await t("fn_stock_list", "6000")), "tồn theo vị trí gộp = tổng hai kho"); n++;
+    assert.equal(await t("fn_movement_list", "ALL"), (await t("fn_movement_list", "8000")) + (await t("fn_movement_list", "6000")), "thẻ kho gộp = tổng hai kho"); n++;
+    assert.ok((await call("fn_stock_list", [admin, "ALL", "", 1, 20])).rows.every((x: { wh: string }) => ["8000", "6000"].includes(x.wh)), "mỗi dòng có mã kho"); n++;
+    const free = (await q("select l.code from lanes l where l.wh='6000' and l.zone='PL' and l.sku_code is null and not exists (select 1 from stock s join bins b on b.wh=s.wh and b.code=s.bin_code where b.wh=l.wh and b.lane_code=l.code) order by l.code limit 1"))[0].code as string;
+    await call("fn_assign_slots", [admin, "ALL", j([{ lane: "PL-E-01-01-05", sku: "T-A" }, { lane: free.toLowerCase(), sku: "T-B" }])]);
+    assert.deepEqual((await q("select wh, sku_code s from lanes where code in ('PL-E-01-01-05', $1) order by wh", [free])).map((r) => `${r.wh}:${r.s}`), ["6000:T-B", "8000:T-A"], "gán ô tự nhận kho theo mã ô"); n++;
+    await fails("fn_assign_slots", [admin, "ALL", j([{ lane: "KHONG-CO-O", sku: "T-A" }])], /Không có hàng/);
+    await call("fn_assign_slots", [admin, "ALL", j([{ lane: free, sku: null }])]);
+    await call("fn_sku_safety_set", [admin, "6000", j([{ sku: "T-A", qty: 3 }])]);
+    const sf = async () => Number((await call("fn_stock_by_sku", [admin, "ALL", "T-A", null, 1, 20])).rows.find((x: { sku: string }) => x.sku === "T-A").safety);
+    assert.equal(await sf(), 8, "tồn an toàn gộp = cộng hai kho (5 + 3)"); n++;
+    await call("fn_sku_safety_set", [admin, "ALL", j([{ sku: "T-A", qty: 77 }])]);
+    assert.deepEqual((await q("select wh, qty from sku_safety where sku_code='T-A'")).map((r) => `${r.wh}:${r.qty}`), ["8000:77"], "đặt mức chung lưu ở kho 8000, bỏ dòng kho khác"); n++;
+    assert.equal(await sf(), 77); n++;
+    await call("fn_sku_safety_set", [admin, "ALL", j([{ sku: "T-A", qty: null }])]);
+    assert.equal((await q("select count(*)::int c from sku_safety where sku_code='T-A'"))[0].c, 0, "bỏ khai báo xóa ở mọi kho"); n++;
+  }
   console.log(`ĐẠT ${n} kiểm tra`);
 } finally { await c.query("rollback"); await c.end(); }

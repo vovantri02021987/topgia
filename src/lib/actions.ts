@@ -11,6 +11,7 @@ const day = z.iso.date();
 /** Số lô không bắt buộc: "" = không ghi lô. */
 const lot = z.string().trim().max(40).default("");
 const wh = z.enum(WH_CODES);
+const whAll = z.enum([...WH_CODES, "ALL"]); // "ALL" = gộp cả hai kho (tab Dữ liệu)
 const shiftNo = z.union([z.literal(1), z.literal(2)]);
 function act<S extends z.ZodType>(schema: S, run: (me: number, input: z.infer<S>) => Promise<unknown>) { return { schema, run: (me: number, i: unknown) => run(me, i as z.infer<S>) }; }
 
@@ -22,16 +23,16 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "lane.stock": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_stock", [me, i.wh, i.lane])),
   "lane.info": act(z.object({ wh, lane: code }), (me, i) => call("fn_lane_info", [me, i.wh, i.lane])),
   "sku.list": act(z.object({ q, page, cat: z.string().max(60).optional() }), (me, i) => call("fn_sku_list", [me, i.q, i.page, i.cat ?? null])),
-  "stock.bysku": act(z.object({ wh, q, status: z.enum(["OUT", "LOW", "OK"]).optional(), page, all: z.boolean().default(false) }), (me, i) => call("fn_stock_by_sku", [me, i.wh, i.q, i.status ?? null, i.page, i.all ? 20000 : 100])),
+  "stock.bysku": act(z.object({ wh: whAll, q, status: z.enum(["OUT", "LOW", "OK"]).optional(), page, all: z.boolean().default(false) }), (me, i) => call("fn_stock_by_sku", [me, i.wh, i.q, i.status ?? null, i.page, i.all ? 20000 : 100])),
   "sku.sales": act(z.object({ asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), rows: z.array(z.object({ sku: code, normal: z.number().min(0).max(10_000_000), d7: z.number().min(0).max(10_000_000), d30: z.number().min(0).max(10_000_000), all: z.number().min(0).max(10_000_000) })).min(1).max(2000) }), (me, i) => call("fn_sku_sales_set", [me, i.asOf, JSON.stringify(i.rows)])),
-  "sku.safety": act(z.object({ wh, rows: z.array(z.object({ sku: code, qty: z.number().int().min(0).max(10_000_000).nullable() })).min(1).max(2000) }), (me, i) => call("fn_sku_safety_set", [me, i.wh, JSON.stringify(i.rows)])),
+  "sku.safety": act(z.object({ wh: whAll, rows: z.array(z.object({ sku: code, qty: z.number().int().min(0).max(10_000_000).nullable() })).min(1).max(2000) }), (me, i) => call("fn_sku_safety_set", [me, i.wh, JSON.stringify(i.rows)])),
   "sku.groups": act(z.object({}), (me) => call("fn_sku_groups", [me])),
   "sku.category": act(z.object({ codes: z.array(z.string().max(40)).min(1).max(500), cat: z.string().max(60).nullable() }), (me, i) => call("fn_sku_set_category", [me, JSON.stringify(i.codes), i.cat])),
   "sku.import": act(z.object({ rows: z.array(z.object({
     code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/), name: z.string().trim().min(1).max(200), pack_spec: z.string().trim().max(100).optional(), uom: z.string().max(20).optional(),
     units_per_case: z.number().int().min(1).max(100000).optional(), cases_per_pallet: z.number().int().min(1).max(100000).nullish(), shelf_life_days: z.number().int().min(1).max(36500).nullish(),
   })).min(1).max(2000) }), (me, i) => call("fn_sku_import", [me, JSON.stringify(i.rows)])),
-  "slot.assign": act(z.object({ wh, rows: z.array(z.object({ lane: code, sku: z.string().max(40).nullable() })).min(1).max(600) }), (me, i) => call("fn_assign_slots", [me, i.wh, JSON.stringify(i.rows)])),
+  "slot.assign": act(z.object({ wh: whAll, rows: z.array(z.object({ lane: code, sku: z.string().max(40).nullable() })).min(1).max(600) }), (me, i) => call("fn_assign_slots", [me, i.wh, JSON.stringify(i.rows)])),
   "count.submit": act(z.object({ wh, lane: code, requestId: z.uuid(), lines: z.array(z.object({
     depth: z.number().int().min(1).max(100), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count,
   })).max(100), rev: z.number().int().min(0).optional(), kind: z.enum(["COUNT", "EDIT"]).default("COUNT") }),
@@ -53,7 +54,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
     (me, i) => call("fn_putaway", [me, i.wh, i.lane, i.depth, i.sku, i.lot, i.mfg, i.exp, i.pallets, i.loose, i.source, i.ref, i.requestId])),
   "stock.receiveMany": act(z.object({ wh, spots: z.array(z.object({ lane: code, depth: z.number().int().min(1).max(100), pallets: count.optional(), loose: count.optional() })).min(1).max(60), sku: code, lot, mfg: day.nullable(), exp: day.nullable().default(null), pallets: count, loose: count, source: z.enum(["FACTORY", "OEM"]), ref: z.string().trim().max(100).default(""), requestId: z.uuid() }),
     (me, i) => call("fn_putaway_many", [me, i.wh, JSON.stringify(i.spots), i.sku, i.lot, i.mfg, i.exp, i.pallets, i.loose, i.source, i.ref, i.requestId])),
-  "movement.list": act(z.object({ wh, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_movement_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
+  "movement.list": act(z.object({ wh: whAll, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_movement_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
   "count.list": act(z.object({ wh, status: z.enum(["SUBMITTED", "APPROVED", "REJECTED"]), page }), (me, i) => call("fn_count_list", [me, i.wh, i.status, i.page])),
   "count.decide": act(z.object({ id: z.number().int().positive(), approve: z.boolean(), note: z.string().max(500).default("") }), (me, i) => call("fn_count_decide", [me, i.id, i.approve, i.note])),
   "selfApprove.get": act(z.object({}), (me) => call("fn_self_approve_get", [me])),
@@ -66,7 +67,7 @@ export const actions: Record<string, ReturnType<typeof act>> = {
   "stocktake.approveMatched": act(z.object({ id: z.number().int().positive() }), (me, i) => call("fn_stocktake_approve_matched", [me, i.id])),
   "stocktake.close": act(z.object({ id: z.number().int().positive(), note: z.string().trim().max(500).default("") }), (me, i) => call("fn_stocktake_close", [me, i.id, i.note])),
   "stocktake.tasks": act(z.object({ wh }), (me, i) => call("fn_stocktake_tasks", [me, i.wh])),
-  "stock.list": act(z.object({ wh, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_stock_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
+  "stock.list": act(z.object({ wh: whAll, q, page, all: z.boolean().default(false) }), (me, i) => call("fn_stock_list", [me, i.wh, i.q, i.page, i.all ? 20000 : 100])),
   labels: act(z.object({ wh, rack: code }), (me, i) => call("fn_labels", [me, i.wh, i.rack])),
   "audit.list": act(z.object({ page, user: z.number().int().positive().nullable().default(null), action: z.string().max(40).nullable().default(null), from: day.nullable().default(null), to: day.nullable().default(null) }),
     (me, i) => call("fn_audit_list", [me, i.page, i.user, i.action, i.from, i.to])),

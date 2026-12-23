@@ -3,7 +3,6 @@ import { useState } from "react";
 import { downloadCsv, fmt, rpc, useRpc } from "@/components/api";
 import { Err, Pager } from "@/components/ui";
 import { useWh } from "@/components/Wh";
-import { WAREHOUSES } from "@/lib/const";
 import { STATUS_LABEL, daysOfCover, suggest, type SkuStatus, type SkuStockRow } from "@/lib/ton-an-toan";
 type Data = { total: number; qty: number; counts: { all: number } & Record<SkuStatus, number>; rows: SkuStockRow[] };
 const SIZE = 100;
@@ -26,21 +25,21 @@ function parseSales(text: string) {
   });
 }
 export function SkuCard({ canManage }: { canManage: boolean }) {
-  const { wh } = useWh();
+  const { whq } = useWh();
   const [q, setQ] = useState(""), [status, setStatus] = useState<SkuStatus | "">(""), [page, setPage] = useState(1);
   const [sales, setSales] = useState(""), [asOf, setAsOf] = useState(""), [text, setText] = useState(""), [msg, setMsg] = useState(""), [bad, setBad] = useState(""), [busy, setBusy] = useState(false);
-  const { data, error, reload } = useRpc<Data>("stock.bysku", status ? { wh, q, status, page } : { wh, q, page });
+  const { data, error, reload } = useRpc<Data>("stock.bysku", status ? { wh: whq, q, status, page } : { wh: whq, q, page });
   async function save(rows: { sku: string; qty: number | null }[], ok: string) {
     setBusy(true); setMsg(""); setBad("");
-    try { await rpc("sku.safety", { wh, rows }); setMsg(ok); reload(); return true; } catch (e) { setBad((e as Error).message); return false; } finally { setBusy(false); }
+    try { await rpc("sku.safety", { wh: whq, rows }); setMsg(ok); reload(); return true; } catch (e) { setBad((e as Error).message); return false; } finally { setBusy(false); }
   }
   const pick = (s: SkuStatus | "") => { setStatus(s); setPage(1); };
   const c = data?.counts;
-  return (<section className="card skucard"><h2>Tồn kho theo SKU · {WAREHOUSES[wh].name}</h2>
+  return (<section className="card skucard"><h2>Tồn kho theo SKU · Cả 2 kho (SG2 + 8000)</h2>
     <p className="m">Số lượng tính bằng thùng/kiện. Hết tồn: tồn bằng 0 với mã đã đặt tồn an toàn hoặc đang gán hàng PL. Dưới tồn an toàn: còn hàng nhưng thấp hơn mức an toàn.</p>
     <div className="row"><input placeholder="Tìm mã, tên hàng" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-      <button className="btn alt" onClick={async () => { setBad(""); try { const d = await rpc<Data>("stock.bysku", { wh, q, ...(status ? { status } : {}), page: 1, all: true });
-        downloadCsv(`ton-theo-sku-${wh}.csv`, [["Mã hàng", "Tên", "Tồn (thùng/kiện)", "Tồn an toàn", "Bán TB/ngày", "Đủ bán (ngày)", "Trạng thái", "Đề xuất phương án"], ...d.rows.map((r) => [r.sku, r.name, r.qty, r.safety, r.avg_normal, daysOfCover(r), STATUS_LABEL[r.status], suggest(r)])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button></div>
+      <button className="btn alt" onClick={async () => { setBad(""); try { const d = await rpc<Data>("stock.bysku", { wh: whq, q, ...(status ? { status } : {}), page: 1, all: true });
+        downloadCsv(`ton-theo-sku-ca-2-kho.csv`, [["Mã hàng", "Tên", "Tồn (thùng/kiện)", "Tồn an toàn", "Bán TB/ngày", "Đủ bán (ngày)", "Trạng thái", "Đề xuất phương án"], ...d.rows.map((r) => [r.sku, r.name, r.qty, r.safety, r.avg_normal, daysOfCover(r), STATUS_LABEL[r.status], suggest(r)])]); } catch (e) { setBad((e as Error).message); } }}>Xuất CSV</button></div>
     <div className="chips skuchips" role="group" aria-label="Lọc theo trạng thái">
       <button type="button" className={"chip" + (status === "" ? " on" : "")} aria-pressed={status === ""} onClick={() => pick("")}>Tất cả <span className="m">{c?.all ?? "–"}</span></button>
       {(["OUT", "LOW", "OK"] as const).map((s) => <button key={s} type="button" className={"chip" + (status === s ? " on" : "")} aria-pressed={status === s} onClick={() => pick(s)}>{STATUS_LABEL[s]} <span className="m">{c?.[s] ?? "–"}</span></button>)}</div>
@@ -54,7 +53,7 @@ export function SkuCard({ canManage }: { canManage: boolean }) {
       {data?.total === 0 && <p className="m">{status || q ? "Không có mã nào khớp." : "Chưa có mã nào có tồn hoặc tồn an toàn. Tồn xuất hiện sau khi phiếu đếm được duyệt hoặc cất hàng mới nhập."}</p>}</div>
     {data && <Pager page={page} total={data.total} size={SIZE} set={setPage} />}
     {canManage && <details className="skuimp"><summary><b>Nạp tồn kho an toàn hàng loạt</b></summary>
-      <p className="m">Mỗi dòng: Mã hàng · Tồn an toàn (thùng/kiện) cho {WAREHOUSES[wh].name}. Để trống số lượng để bỏ khai báo. Sai một dòng thì không dòng nào được lưu.</p>
+      <p className="m">Mỗi dòng: Mã hàng · Tồn an toàn (thùng/kiện) cho cả Củ Chi (cộng hai kho). Để trống số lượng để bỏ khai báo. Sai một dòng thì không dòng nào được lưu.</p>
       <textarea aria-label="Danh sách tồn an toàn" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
       <button className="btn" disabled={busy || !text.trim()} onClick={async () => { let rows; try { rows = parse(text); } catch (e) { setBad((e as Error).message); return; } if (await save(rows, `Đã lưu tồn an toàn của ${rows.length} mã`)) setText(""); }}>Lưu</button></details>}
 
