@@ -167,7 +167,7 @@ with sync_playwright() as pw:
     keeper.get_by_role("button", name="0%", exact=True).click(); keeper.locator(".plsku .item").click(); keeper.get_by_role("button", name="Lưu", exact=True).click()
     expect(keeper.locator("rect[data-bin='PL-E-01-01-05-01']").first).to_have_attribute("fill", "var(--f0)"); expect(keeper.locator("aside")).not_to_contain_text("Cần châm hàng (0")
     keeper.select_option("[aria-label='Kho']", "6000"); expect(keeper.get_by_role("heading", name=re.compile("Kho SG 2"))).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/van-hanh-pl-sg2.png", full_page=True); keeper.select_option("[aria-label='Kho']", "8000")
-    keeper.goto(BASE + "/office/labels"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label")).to_have_count(16)
+    keeper.goto(BASE + "/office/labels"); keeper.select_option("[aria-label='Dãy']", "8000:PL-E-01"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label")).to_have_count(16)
     expect(keeper.locator(".label svg")).to_have_count(16); keeper.screenshot(path=f"{SHOTS}/labels.png")
     keeper.pdf(path=f"{SHOTS}/labels.pdf", prefer_css_page_size=True)
     def pdf_info(f):
@@ -207,9 +207,9 @@ with sync_playwright() as pw:
     keeper.fill("aside input", "TG-KG01"); keeper.click("aside button:text-is('Lưu')"); expect(keeper.locator("aside [class=msg]")).to_contain_text("Đã lưu")
     keeper.screenshot(path=f"{SHOTS}/map-sg2.png", full_page=True)
     full = keeper.add_style_tag(content=".maprow{display:block!important}.maprow aside{display:none}.mapbox{max-height:none!important;overflow:visible!important}svg.map{max-height:none!important;width:1300px!important}main{max-width:none!important}"); keeper.locator("svg.map").screenshot(path=f"{SHOTS}/map-sg2-loi-di.png"); full.evaluate("e => e.remove()")
-    keeper.goto(BASE + "/office/stock"); expect(keeper.get_by_role("heading", name="Tồn kho theo vị trí · Kho SG 2")).to_be_visible()
-    expect(keeper.get_by_text("Chưa có tồn")).to_be_visible()
-    keeper.goto(BASE + "/office/labels"); keeper.select_option("[aria-label='Dãy']", "PL-A-02"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label svg")).to_have_count(20)
+    keeper.goto(BASE + "/office/stock"); expect(keeper.get_by_role("heading", name="Tồn kho theo vị trí · Cả 2 kho")).to_be_visible()
+    assert keeper.input_value("[aria-label='Kho']") == "ALL" and keeper.is_disabled("[aria-label='Kho']")  # Dữ liệu gộp 2 kho, không lọc
+    keeper.goto(BASE + "/office/labels"); keeper.select_option("[aria-label='Dãy']", "6000:PL-A-02"); keeper.click("text=Tạo tem"); expect(keeper.locator(".label svg")).to_have_count(20)
     expect(keeper.locator(".label").first).to_contain_text("Kho SG 2")
     # PDA đang ở kho 8000, quét tem 6000 thì chuyển kho theo tem
     assert staff.input_value("[aria-label='Kho']") == "8000"
@@ -225,9 +225,9 @@ with sync_playwright() as pw:
     keeper.goto(BASE + "/office/count"); expect(keeper.locator("[data-doc]")).to_have_count(1); expect(keeper.locator("[data-doc]")).to_contain_text("PL-A-01-01-01")
     expect(keeper.get_by_role("button", name="Duyệt tất cả (1)")).to_be_visible(); keeper.screenshot(path=f"{SHOTS}/duyet-tat-ca.png")
     keeper.get_by_role("button", name="Duyệt tất cả (1)").click(); expect(keeper.locator("[role=status]")).to_contain_text("Đã duyệt 1/1 phiếu")
-    keeper.goto(BASE + "/office/stock"); expect(keeper.locator(".stockloc tbody tr")).to_have_count(1); expect(keeper.locator(".stockloc tbody")).to_contain_text("SG-01")
-    keeper.select_option("[aria-label='Kho']", "8000"); expect(keeper.locator(".stockloc tbody")).to_contain_text("L261201"); expect(keeper.locator(".stockloc tbody")).not_to_contain_text("SG-01")
-    keeper.select_option("[aria-label='Kho']", "6000"); keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/173", exact=True)).to_be_visible()
+    keeper.goto(BASE + "/office/stock"); expect(keeper.locator(".stockloc tbody tr", has_text="SG-01")).to_contain_text("Kho SG 2")  # gộp 2 kho: thấy cả hai
+    expect(keeper.locator(".stockloc tbody tr", has_text="L261201").first).to_contain_text("Kho 8000")
+    keeper.goto(BASE + "/office"); keeper.select_option("[aria-label='Kho']", "6000"); keeper.goto(BASE + "/office"); expect(keeper.get_by_text("1/173", exact=True)).to_be_visible()
     keeper.screenshot(path=f"{SHOTS}/overview-sg2.png")
     # sức chứa trên Tổng quan đổi theo thao tác của nhân viên
     pw0 = cap(keeper, "Kho 8000", "PW"); pl0 = cap(keeper, "Kho 8000", "PL")
