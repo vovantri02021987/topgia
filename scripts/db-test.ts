@@ -421,5 +421,19 @@ try {
   }
   for (let i = 0; i < 5; i++) await call("fn_login_result", [staff, false]);
   assert.equal((await call("fn_login_lookup", ["t-staff"])).locked, true); n++;
+  { // trung bình bán/ngày (migration 037)
+    const row = (o: object) => ({ sku: "T-A", normal: 7.5, d7: 9, d30: 8, all: 6.25, ...o });
+    await fails("fn_sku_sales_set", [staff, "2026-12-20", j([row({})])], /không có quyền/);
+    await fails("fn_sku_sales_set", [admin, "2026-12-20", j([row({ sku: "KHONG-CO" })])], /Không có mã hàng: KHONG-CO/);
+    await fails("fn_sku_sales_set", [admin, "2026-12-20", j([row({}), row({ sku: "T-B", d7: -1 })])], /không âm/);
+    await fails("fn_sku_sales_set", [admin, "2099-01-01", j([row({})])], /Ngày số liệu/);
+    assert.equal((await q("select count(*)::int c from sku_sales_avg where sku_code in ('T-A','T-B')"))[0].c, 0, "sai một dòng thì không dòng nào được lưu"); n++;
+    assert.equal((await call("fn_sku_sales_set", [admin, "2026-12-20", j([row({}), row({ sku: "T-B", normal: 0 })])])).count, 2); n++;
+    await call("fn_sku_sales_set", [admin, "2026-12-21", j([row({ normal: 10 })])]);
+    assert.deepEqual((await q("select avg_normal::float a, as_of::text d from sku_sales_avg where sku_code='T-A'"))[0], { a: 10, d: "2026-12-21" }, "nạp lại thì ghi đè"); n++;
+    await call("fn_sku_safety_set", [admin, "8000", j([{ sku: "T-A", qty: 5 }])]);
+    const r = (await call("fn_stock_by_sku", [admin, "8000", "T-A", null, 1, 20])).rows.find((x: { sku: string }) => x.sku === "T-A");
+    assert.deepEqual([Number(r.avg_normal), Number(r.avg_7d), r.sales_as_of, r.total_qty], [10, 9, "2026-12-21", r.total_qty], "thẻ Tồn theo SKU trả TB bán và ngày số liệu"); n++;
+  }
   console.log(`ĐẠT ${n} kiểm tra`);
 } finally { await c.query("rollback"); await c.end(); }

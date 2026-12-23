@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { suggest, STATUS_LABEL } from "../src/lib/ton-an-toan";
+import { suggest, daysOfCover, STATUS_LABEL } from "../src/lib/ton-an-toan";
 const base = { qty: 0, safety: 500, plan_qty: 0, per_pallet: 50, assigned: true };
 assert.equal(STATUS_LABEL.OUT, "Hết tồn"); assert.equal(STATUS_LABEL.LOW, "Dưới tồn an toàn"); assert.equal(STATUS_LABEL.OK, "Bình thường");
 // Hết tồn, không kế hoạch: cần đủ mức an toàn, 500/50 = 10 pallet
@@ -18,4 +18,8 @@ t = suggest({ ...base, status: "LOW", qty: 120, per_pallet: null }); assert.does
 // Bình thường
 assert.match(suggest({ ...base, status: "OK", qty: 900 }), /Duy trì/);
 assert.match(suggest({ ...base, status: "OK", qty: 900, safety: null }), /Chưa đặt tồn an toàn/);
+// Số ngày bán được
+assert.equal(daysOfCover({ total_qty: 1000, avg_normal: 250 }), 4); assert.equal(daysOfCover({ total_qty: 100, avg_normal: 30 }), 3.3);
+assert.equal(daysOfCover({ total_qty: 100, avg_normal: null }), null); assert.equal(daysOfCover({ total_qty: 100, avg_normal: 0 }), null);
+assert.equal(daysOfCover({ total_qty: 0, avg_normal: 5 }), 0);
 console.log("ton-an-toan: ĐẠT");
