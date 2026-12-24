@@ -233,6 +233,24 @@ const gl = comboLines(gview, new Map([["02010104001", { sku: "02010104001", comb
 assert.deepEqual([...gl.entries()].map(([l, xs]) => [l, xs.map((x) => `${x.info.source}:${x.name}:${x.need.map((g) => `${g.qty} ${g.name}`).join("+")}`)]),
   [[8, ["file:6TH + Bình giữ nhiệt:2000 Ly thủy tinh tre 380ml+2000 Lì xì", "file:6TH + khăn:100 Khăn ướt"]], [13, ["file:6TH + Bình giữ nhiệt:900 Ly thủy tinh tre 380ml+900 Lì xì"]]],
   "line có quà trong file: lấy theo file, không cộng thêm quà theo danh mục"); n++;
+// Khối "Quà khuyến mãi" có tiêu đề (file 24-25/12): tên quà ở cột B, số quà nằm thẳng ở cột line của từng ca, không có cột tổng / combo.
+const giftRows2: V[][] = [
+  [null, "định mức cho phép", null, null, null, null, ...line2({ 1: 1800 }, {})],
+  [], [null, "Quà khuyến mãi"], [],
+  [null, "Bình chill", null, null, null, null, ...line2({ 5: 1400, 6: 1400 }, { 7: 1400 })],
+  [null, "Gấu dê", null, null, null, null, ...line2({ 3: 1620 }, {})],
+  [null, "Khăn ướt (không chạy ca này)", null, null, null, null, ...line2({}, {})],
+];
+const gk2 = await parsePlans(bookN([{ name: "KH 25.12 ", rows: kh("25/12/2026", [
+  ["0201011500011", "GVS 5 BỊCH MINO + bình đá 1l", 60, { 5: 490, 7: 490 }, { 5: 490, 7: 490 }], ["0201010100125", "1 thùng 20 gói", 60, { 3: 1530 }, { 3: 1530 }]], giftRows2), merges: KHM }], 0), "KH 25.12");
+assert.deepEqual(gk2.plans.map((p) => p.gifts.map((g) => `${g.name}|${g.combo}|${g.cells.map((c) => `${c.line}=${c.qty}`).join(",")}`)),
+  [["Bình chill|null|5=1400,6=1400", "Gấu dê|null|3=1620"], ["Bình chill|null|7=1400"]], "đọc quà theo line từng ca; dòng quà không có số ở ca nào thì bỏ"); n++;
+assert.deepEqual(gk2.plans.map((p) => p.warnings.filter((w) => w.code === "GIFT_NO_RUN").map((w) => w.key)), [["GIFT_NO_RUN:Bình chill:6"], []], "quà ghi ở line không chạy mã nào: cảnh báo, ca còn lại không cảnh báo"); n++;
+const gv2 = { ...gk2.plans[0], id: 1, version: 1, status: "DRAFT", file: null, uploaded_by: "", uploaded_at: "", published_by: null, published_at: null,
+  items: gk2.plans[0].items.map((i) => ({ ...i, known: true, cells: i.cells.map((c) => ({ ...c, changed: false })) })) } as PlanView;
+assert.deepEqual([...comboLines(gv2, new Map()).entries()].map(([l, xs]) => [l, xs.map((x) => `${x.sku}|${x.qty}|${x.need.map((g) => `${g.qty} ${g.name}`).join("+")}`)]),
+  [[3, ["|null|1620 Gấu dê"]], [5, ["0201011500011|490|1400 Bình chill"]], [6, ["|null|1400 Bình chill"]], [7, ["0201011500011|490|null bình đá 1l"]]] as never,
+  "quà không ghi combo gắn với mã combo chạy trên line đó (tên có dấu +); line không có mã combo thì để nguyên; line 7 không có quà trong file nên vẫn đoán theo tên mã"); n++;
 assert.equal(day17.length > 0 && (await parsePlans(fac)).plans[0].gifts.length, 0, "file không có khối quà: không có quà"); n++;
 // Cảnh báo cho kế hoạch sửa trên app: cùng khóa và lời nhắc với khi đọc file
 assert.deepEqual(editWarnings([{ sku: "A1", qc: null, cells: [{ line: 3, qty: 10 }, { line: 5, qty: 20 }] }, { sku: "B2", qc: 30, cells: [{ line: 1, qty: 700 }, { line: 2, qty: 600 }] }]).map((w) => w.key),

@@ -4,7 +4,7 @@
 export type PlanCell = { line: number; qty: number; red: boolean };
 export type PlanItem = { sku: string; name: string; qc: number | null; total: number | null; cells: PlanCell[] };
 export type PlanLine = { no: number; label: string | null; flagged: boolean };
-export type WarnCode = "MISSING_QC" | "FRACTIONAL_PALLET" | "DUPLICATE_CELL" | "SKU_NUMERIC" | "BAD_CELL" | "BAD_ROW" | "HIDDEN_ROW" | "SHEET_DATE" | "UNKNOWN_SKU" | "ALREADY_PUBLISHED" | "LATE_UPLOAD";
+export type WarnCode = "MISSING_QC" | "FRACTIONAL_PALLET" | "DUPLICATE_CELL" | "SKU_NUMERIC" | "BAD_CELL" | "BAD_ROW" | "HIDDEN_ROW" | "SHEET_DATE" | "UNKNOWN_SKU" | "ALREADY_PUBLISHED" | "LATE_UPLOAD" | "GIFT_NO_RUN";
 export type Warning = { key: string; code: WarnCode; message: string };
 export type PlanGift = { name: string; combo: string | null; cells: { line: number; qty: number }[] };
 export type ParsedPlan = { day: string; no: 1 | 2; lines: PlanLine[]; items: PlanItem[]; warnings: Warning[]; gifts: PlanGift[] };
@@ -239,18 +239,49 @@ export async function parsePlans(buf: ArrayBuffer | Uint8Array, sheet?: string):
       }
     });
   }
-  // Quà khuyến mãi dưới dòng nhãn line: dòng không ẩn có tên quà (cột tên), cột kế tiếp là tổng số quà và bằng tổng các ô line,
-  // cột sau nữa là combo (có thể gộp nhiều dòng). Dòng định mức, ghi chú, bảng tính phụ không khớp tổng nên không bị lấy nhầm.
-  if (labelRow > 0) for (const r of rowNos.filter((x) => x > labelRow && !sh.hidden.has(x))) {
+  // Quà khuyến mãi dưới dòng nhãn line. Hai kiểu ghi:
+  //  (1) khối có tiêu đề "Quà khuyến mãi" ở cột tên: mỗi dòng một món quà, số quà nằm thẳng ở cột line của từng ca (không có cột tổng, combo);
+  //  (2) không tiêu đề: tên quà ở cột tên, cột kế tiếp là tổng số quà và bằng tổng các ô line, cột sau nữa là combo (có thể gộp nhiều dòng).
+  // Dòng định mức, ghi chú, bảng tính phụ không khớp nên không bị lấy nhầm.
+  const giftRow = (r: number) => {
+    const row = sh.rows.get(r)!;
+    return groups.map((g) => [...g.entries()].flatMap(([c, no]) => { const q = cellQty(row.get(c)?.v ?? null); return typeof q === "number" && snap(q) > 0 ? [{ line: no, qty: Math.round(q) }] : []; }).sort((a, b) => a.line - b.line));
+  };
+  const comboOfRow = (r: number) => {
+    const row = sh.rows.get(r)!, mg = sh.merges.find((x) => r >= x.r1 && r <= x.r2 && x.c1 <= nameCol + 2 && x.c2 >= nameCol + 2);
+    const combo = norm((mg ? sh.rows.get(mg.r1)?.get(mg.c1) : row.get(nameCol + 2))?.v ?? null) || null;
+    return combo && cellQty(combo) === "bad" ? combo.slice(0, 100) : null;
+  };
+  const addGift = (r: number, name: string, per: { line: number; qty: number }[][]) => per.forEach((cells, i) => { if (cells.length) acc[i].gifts.push({ name: name.slice(0, 100), combo: comboOfRow(r), cells }); });
+  const after = (labelRow > 0 ? labelRow : rowNos.filter((x) => x > head).filter((x) => { const v = sh.rows.get(x)?.get(skuCol)?.v; return typeof v === "string" ? SKU_RE.test(v.trim()) : typeof v === "number" && v >= 1e5; }).pop() ?? head);
+  const lateRows = rowNos.filter((x) => x > after && !sh.hidden.has(x));
+  const usedGift = new Set<number>();
+  const hdr = lateRows.find((r) => /^quà\s*(khuyến\s*mãi|tặng|km)\b|^khuyến\s*mãi\b/i.test(norm(sh.rows.get(r)?.get(nameCol)?.v ?? null)));
+  if (hdr !== undefined) {
+    let blank = 0;
+    for (const r of lateRows.filter((x) => x > hdr).slice(0, 40)) {
+      const name = norm(sh.rows.get(r)?.get(nameCol)?.v ?? null);
+      if (!name) { if (++blank >= 3) break; continue; }
+      blank = 0;
+      if (SKU_RE.test(name) || cellQty(name) !== "bad") continue;
+      usedGift.add(r);
+      addGift(r, name, giftRow(r));
+    }
+  }
+  if (labelRow > 0) for (const r of lateRows) {
+    if (usedGift.has(r)) continue;
     const row = sh.rows.get(r)!, name = norm(row.get(nameCol)?.v ?? null), tot = cellQty(row.get(nameCol + 1)?.v ?? null);
     if (!name || SKU_RE.test(name) || cellQty(name) !== "bad" || typeof tot !== "number" || tot <= 0) continue;
-    const per = groups.map((g) => [...g.entries()].flatMap(([c, no]) => { const q = cellQty(row.get(c)?.v ?? null); return typeof q === "number" && q > 0 ? [{ line: no, qty: Math.round(q) }] : []; }).sort((a, b) => a.line - b.line));
-    const sum = per.flat().reduce((s, x) => s + x.qty, 0);
+    const per = giftRow(r), sum = per.flat().reduce((x, y) => x + y.qty, 0);
     if (!sum || Math.abs(sum - tot) > 0.5) continue;
-    const mg = sh.merges.find((x) => r >= x.r1 && r <= x.r2 && x.c1 <= nameCol + 2 && x.c2 >= nameCol + 2);
-    const combo = norm((mg ? sh.rows.get(mg.r1)?.get(mg.c1) : row.get(nameCol + 2))?.v ?? null) || null;
-    per.forEach((cells, i) => { if (cells.length) acc[i].gifts.push({ name: name.slice(0, 100), combo: combo && cellQty(combo) === "bad" ? combo.slice(0, 100) : null, cells }); });
+    addGift(r, name, per);
   }
+  // Quà ghi ở line không có mã nào chạy trong ca đó: thường là ghi nhầm cột.
+  acc.forEach((a, i) => {
+    const run = new Set([...a.items.values()].flatMap((it) => it.cells.map((c) => c.line)));
+    for (const g of a.gifts) for (const c of g.cells) if (!run.has(c.line))
+      warnAt(a, "GIFT_NO_RUN", g.name, c.line, `Quà "${g.name}" (${c.qty}) ghi ở line ${c.line} ca ${shifts[i]} nhưng line này không có mã nào chạy trong ca. Kiểm tra lại cột của ô quà.`);
+  });
   if (!seen) throw new PlanError("NO_ITEMS", `Không có dòng mã hàng nào dưới dòng tiêu đề${where}.`);
   // Hai ca cùng trang: tổng ngày tính lại từ số các ô (cột Tổng trong file có thể không cộng đủ các line của ca 2).
   if (groups.length > 1) {
@@ -407,9 +438,11 @@ export function comboLines(plan: PlanView, catalog: Map<string, ComboRow>) {
   const fileLines = new Set((plan.gifts ?? []).flatMap((g) => g.cells.map((c) => c.line)));
   for (const g of plan.gifts ?? []) for (const c of g.cells) {
     const arr = m.get(c.line) ?? []; m.set(c.line, arr);
-    const key = g.combo ?? "", ex = arr.find((x) => x.info.source === "file" && x.name === (key || "Quà theo kế hoạch"));
+    // Quà không ghi combo (khối "Quà khuyến mãi"): gắn với mã combo đang chạy trên line đó trong ca, nếu có.
+    const host = g.combo ? undefined : plan.items.find((it) => it.cells.some((x) => x.line === c.line) && comboOf(it.sku, it.name, catalog));
+    const key = g.combo ?? host?.name ?? "", ex = arr.find((x) => x.info.source === "file" && x.name === (key || "Quà theo kế hoạch"));
     if (ex) { ex.info.gifts.push({ name: g.name, qty: null }); ex.need.push({ name: g.name, qty: c.qty }); }
-    else arr.push({ sku: "", name: key || "Quà theo kế hoạch", qty: null, info: { gifts: [{ name: g.name, qty: null }], note: null, source: "file" }, need: [{ name: g.name, qty: c.qty }] });
+    else arr.push({ sku: host?.sku ?? "", name: key || "Quà theo kế hoạch", qty: host?.cells.find((x) => x.line === c.line)?.qty ?? null, info: { gifts: [{ name: g.name, qty: null }], note: null, source: "file" }, need: [{ name: g.name, qty: c.qty }] });
   }
   for (const it of plan.items) {
     const info = comboOf(it.sku, it.name, catalog);
